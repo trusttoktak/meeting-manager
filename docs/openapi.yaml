@@ -1,0 +1,1119 @@
+openapi: 3.1.0
+info:
+  title: Candidate Meeting Scheduler API
+  version: 1.0.0
+  description: |
+    Contract shared by the backend and the frontend. Business rules (R1-R14) are defined in `SPEC.md`.
+
+    Conventions
+    - Every endpoint needs the `session` cookie unless it is marked as public.
+    - Timestamps in responses are UTC ISO 8601 (`2026-12-18T03:00:00.000Z`). Timestamps in requests must carry an offset or `Z`.
+    - Text is trimmed before validation, except passwords. Emails are stored in lower case.
+    - Unknown body fields are rejected with 400 `VALIDATION_ERROR`.
+    - A malformed id in the path is treated as not found: 404 `NOT_FOUND`.
+    - When several things are wrong at once, only the first is returned, in the order given in `SPEC.md` section 5.
+servers:
+  - url: /api
+security:
+  - session: []
+tags:
+  - name: Auth
+  - name: Meetings
+  - name: Candidates
+  - name: Users
+  - name: System
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: register
+      summary: Request an account. A recruiter must approve it before the first login.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterInput' }
+      responses:
+        '201':
+          description: Account created and waiting for approval. No session is started.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: { type: string, const: PENDING }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409':
+          description: '`EMAIL_TAKEN`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: EMAIL_TAKEN, message: This email already has an account. }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Log in and set the session cookie
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginInput' }
+      responses:
+        '200':
+          description: Logged in
+          headers:
+            Set-Cookie:
+              description: '`session` JWT, valid for 8 hours. HttpOnly, SameSite=Lax, Path=/, and Secure unless `COOKIE_SECURE=false`.'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401':
+          description: '`INVALID_CREDENTIALS`. Same answer for an unknown email and a wrong password.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: INVALID_CREDENTIALS, message: Incorrect email or password }
+        '403':
+          description: '`ACCOUNT_PENDING` or `ACCOUNT_DISABLED`. Only returned when the password is correct.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: ACCOUNT_PENDING, message: Your account is waiting for approval. }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Clear the session cookie. Succeeds even without a session.
+      security: []
+      responses:
+        '204': { description: Logged out }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getSession
+      summary: Current user and permissions
+      responses:
+        '200':
+          description: Current session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /meetings:
+    get:
+      tags: [Meetings]
+      operationId: listMeetings
+      summary: List meetings
+      description: |
+        Requires `meeting:read`.
+
+        `upcoming`: not cancelled and `endAt` is in the future, soonest first.
+        `history`: ended or cancelled, latest first. Both order by `startAt`, then `id`.
+        A page past the end returns an empty `data`.
+      parameters:
+        - name: view
+          in: query
+          schema: { type: string, enum: [upcoming, history], default: upcoming }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/MeetingStatus' }
+        - name: q
+          in: query
+          description: Case-insensitive match on candidate name or meeting title
+          schema: { type: string, maxLength: 200 }
+        - name: mine
+          in: query
+          description: Only meetings where the current user is an interviewer
+          schema: { type: boolean, default: false }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        '200':
+          description: One page of meetings
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Meeting' }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Meetings]
+      operationId: createMeeting
+      summary: Book a meeting, with an existing or a new candidate
+      description: Requires `meeting:create`. A new candidate is created in the same transaction. Rules R1, R2, R3, R8, R12, R14.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MeetingCreateInput' }
+            examples:
+              newCandidate:
+                value:
+                  candidate: { name: Alice, email: alice@example.com, position: SOFTWARE_ENGINEER }
+                  title: ''
+                  description: System design round
+                  startAt: '2026-12-18T10:00:00+07:00'
+                  endAt: '2026-12-18T11:00:00+07:00'
+                  status: PENDING
+                  type: GOOGLE_MEET
+                  interviewerIds: [5d20c1de-3c55-4a0e-9f3b-1f4f6c1b7a10]
+              existingCandidate:
+                value:
+                  candidateId: 77a1b0a2-6a0d-4d0e-8b0a-0d5b3a5f2c11
+                  startAt: '2026-12-21T07:00:00Z'
+                  endAt: '2026-12-21T08:00:00Z'
+                  type: ONSITE
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: '`NOT_FOUND`. `candidateId` does not exist.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: '`CANDIDATE_OVERLAP`, `INTERVIEWER_OVERLAP`, `CANDIDATE_CLOSED` or `CANDIDATE_EXISTS`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              examples:
+                candidateOverlap:
+                  value:
+                    error:
+                      code: CANDIDATE_OVERLAP
+                      message: This candidate already has a meeting at this time.
+                      details: [{ field: startAt, message: Alice already has a meeting at this time. }]
+                interviewerOverlap:
+                  value:
+                    error:
+                      code: INTERVIEWER_OVERLAP
+                      message: Some interviewers are busy at this time.
+                      details: [{ field: startAt, message: Dan is busy at this time. }, { field: startAt, message: Mia is busy at this time. }]
+                candidateExists:
+                  value:
+                    error:
+                      code: CANDIDATE_EXISTS
+                      message: A candidate with this email already exists.
+                      candidate: { id: 77a1b0a2-6a0d-4d0e-8b0a-0d5b3a5f2c11, name: Alice, email: alice@example.com, position: SOFTWARE_ENGINEER, outcome: IN_PROGRESS }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /meetings/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Meetings]
+      operationId: getMeeting
+      summary: Get one meeting
+      description: Requires `meeting:read`.
+      responses:
+        '200':
+          description: Meeting
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [Meetings]
+      operationId: updateMeeting
+      summary: Change only the fields that are sent
+      description: |
+        Requires `meeting:update`. The candidate cannot be changed. Rules R1, R2, R3, R4, R8, R12.
+
+        R1 is checked against the stored value when only one of `startAt` and `endAt` is sent.
+        R2 and R12 apply only when the new time differs from the stored one (R2: `startAt`, R12: `startAt` or `endAt`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MeetingUpdateInput' }
+      responses:
+        '200':
+          description: Updated meeting
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`MEETING_CANCELLED`, `CANDIDATE_OVERLAP`, `INTERVIEWER_OVERLAP` or `CANDIDATE_CLOSED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Meetings]
+      operationId: deleteMeeting
+      summary: Delete for good, with its feedback and activity. The candidate is kept.
+      description: Requires `meeting:delete`. Allowed for every status.
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /meetings/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Meetings]
+      operationId: cancelMeeting
+      summary: Cancel a meeting and keep it in History. No request body.
+      description: Requires `meeting:cancel`. Rules R4 and R5.
+      responses:
+        '200':
+          description: Cancelled meeting
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`MEETING_CANCELLED` or `MEETING_ENDED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /meetings/{id}/activity:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Meetings]
+      operationId: listMeetingActivity
+      summary: The latest 50 changes, newest first
+      description: Requires `meeting:read`.
+      responses:
+        '200':
+          description: Activity
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    maxItems: 50
+                    items: { $ref: '#/components/schemas/Activity' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /meetings/{id}/ics:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Meetings]
+      operationId: getMeetingCalendarFile
+      summary: Calendar file (RFC 5545) with the meeting id as UID
+      description: Requires `meeting:read`.
+      responses:
+        '200':
+          description: Calendar file
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="meeting.ics"`'
+              schema: { type: string }
+          content:
+            text/calendar:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`MEETING_CANCELLED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /meetings/{id}/feedback:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Meetings]
+      operationId: createFeedback
+      summary: Add feedback to a meeting that has started
+      description: Requires `feedback:create`, and either being an interviewer of this meeting or `feedback:create-any` (R9). Rules R4 and R6.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FeedbackInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Feedback' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`MEETING_CANCELLED` or `MEETING_NOT_STARTED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /candidates:
+    get:
+      tags: [Candidates]
+      operationId: searchCandidates
+      summary: Up to 10 candidates for the autocomplete, ordered by name
+      description: Requires `candidate:read`. Candidates with a closed outcome are included.
+      parameters:
+        - name: q
+          in: query
+          description: Case-insensitive match on name or email. Empty or missing returns the first 10.
+          schema: { type: string, maxLength: 254 }
+      responses:
+        '200':
+          description: Matches
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    maxItems: 10
+                    items: { $ref: '#/components/schemas/Candidate' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /candidates/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Candidates]
+      operationId: getCandidate
+      summary: Everything on the Candidate Summary page
+      description: Requires `candidate:read`.
+      responses:
+        '200': { $ref: '#/components/responses/CandidateDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [Candidates]
+      operationId: updateCandidate
+      summary: Change only the fields that are sent
+      description: Requires `candidate:update`. Existing meeting titles do not change. Rule R14.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CandidateUpdateInput' }
+      responses:
+        '200': { $ref: '#/components/responses/CandidateDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CANDIDATE_EXISTS`, with the other candidate in `error.candidate`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /candidates/{id}/notes:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Candidates]
+      operationId: saveMyCandidateNote
+      summary: Save the current user's own note. An empty body deletes it.
+      description: Requires `candidate:update-notes`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: { type: string, maxLength: 5000 }
+      responses:
+        '200': { $ref: '#/components/responses/CandidateDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /candidates/{id}/outcome:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Candidates]
+      operationId: setCandidateOutcome
+      summary: Close or reopen a candidate
+      description: Requires `candidate:update-outcome`. Rule R13.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [outcome]
+              properties:
+                outcome: { $ref: '#/components/schemas/Outcome' }
+      responses:
+        '200': { $ref: '#/components/responses/CandidateDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CANDIDATE_HAS_UPCOMING`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /interviewers:
+    get:
+      tags: [Users]
+      operationId: listInterviewers
+      summary: Active users who can be picked as interviewers, ordered by name
+      description: Requires `meeting:create`. `startAt` and `endAt` must be sent together.
+      parameters:
+        - name: startAt
+          in: query
+          schema: { type: string, format: date-time }
+        - name: endAt
+          in: query
+          description: Must be after `startAt`
+          schema: { type: string, format: date-time }
+        - name: excludeMeetingId
+          in: query
+          description: The meeting being edited, so that it does not count as a conflict
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Interviewers
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Interviewer' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /users:
+    get:
+      tags: [Users]
+      operationId: listUsers
+      summary: All accounts, oldest first
+      description: Requires `user:manage`. The Team page splits them by `status`.
+      responses:
+        '200':
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Users]
+      operationId: updateUser
+      summary: Approve, reject, change role, disable or enable
+      description: |
+        Requires `user:manage`. Rule R11.
+        Approve and Enable send `status: ACTIVE`. Reject and Disable send `status: DISABLED`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdateInput' }
+      responses:
+        '200':
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CANNOT_CHANGE_SELF`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      summary: API and database are reachable
+      security: []
+      responses:
+        '200':
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+        '503':
+          description: '`SERVICE_UNAVAILABLE`. The database cannot be reached.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: session
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    CandidateDetail:
+      description: Candidate with notes and meetings
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CandidateDetail' }
+    ValidationError:
+      description: '`VALIDATION_ERROR`. `details` is always present, and empty when the body is not valid JSON.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Please check the form.
+              details: [{ field: endAt, message: End time must be after start time. }]
+    Unauthenticated:
+      description: '`UNAUTHENTICATED`. No session, an expired one, or an account that is no longer active.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error: { code: UNAUTHENTICATED, message: Please log in. }
+    Forbidden:
+      description: '`FORBIDDEN`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error: { code: FORBIDDEN, message: You do not have permission to do this. }
+    NotFound:
+      description: '`NOT_FOUND`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error: { code: NOT_FOUND, message: Not found. }
+    RateLimited:
+      description: '`RATE_LIMITED`. 10 requests per minute per IP, counted separately for login and register.'
+      headers:
+        Retry-After:
+          description: Seconds to wait
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error: { code: RATE_LIMITED, message: Too many attempts. Please try again in a minute. }
+    InternalError:
+      description: '`INTERNAL_ERROR`. Never exposes internal details.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error: { code: INTERNAL_ERROR, message: Something went wrong. }
+
+  schemas:
+    Role: { type: string, enum: [RECRUITER, INTERVIEWER] }
+    UserStatus: { type: string, enum: [PENDING, ACTIVE, DISABLED] }
+    MeetingStatus: { type: string, enum: [PENDING, CONFIRMED, CANCELLED] }
+    EditableMeetingStatus:
+      type: string
+      enum: [PENDING, CONFIRMED]
+      description: Cancelling goes through `POST /meetings/{id}/cancel`.
+    MeetingType: { type: string, enum: [ONSITE, ZOOM, GOOGLE_MEET] }
+    Position:
+      type: string
+      description: |
+        Labels used on screen and in generated titles: Software Engineer, Backend Engineer, Frontend Engineer,
+        Full Stack Engineer, QA Engineer, DevOps Engineer.
+      enum: [SOFTWARE_ENGINEER, BACKEND_ENGINEER, FRONTEND_ENGINEER, FULLSTACK_ENGINEER, QA_ENGINEER, DEVOPS_ENGINEER]
+    Outcome: { type: string, enum: [IN_PROGRESS, PASSED, REJECTED] }
+    Permission:
+      type: string
+      enum:
+        - meeting:read
+        - meeting:create
+        - meeting:update
+        - meeting:cancel
+        - meeting:delete
+        - candidate:read
+        - candidate:update
+        - candidate:update-notes
+        - candidate:update-outcome
+        - feedback:create
+        - feedback:create-any
+        - user:manage
+
+    PersonRef:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+
+    PersonWithEmail:
+      type: object
+      additionalProperties: false
+      required: [id, name, email]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+
+    RegisterInput:
+      type: object
+      additionalProperties: false
+      required: [name, email, password]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 254 }
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 16
+          description: |
+            At least one upper case letter, one lower case letter, one number and one of `! @ # $ % ^ & * _ - . ?`.
+            No other characters. Never trimmed. Common passwords are rejected with "This password is too easy to guess".
+          pattern: '^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[!@#$%^&*_.?-])[A-Za-z0-9!@#$%^&*_.?-]{8,16}$'
+
+    LoginInput:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 128
+          description: The password format is not checked here.
+
+    Session:
+      type: object
+      additionalProperties: false
+      required: [user, permissions]
+      properties:
+        user:
+          type: object
+          additionalProperties: false
+          required: [id, name, email, role]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            email: { type: string, format: email }
+            role: { $ref: '#/components/schemas/Role' }
+        permissions:
+          type: array
+          items: { $ref: '#/components/schemas/Permission' }
+
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, name, email, role, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/Role' }
+        status: { $ref: '#/components/schemas/UserStatus' }
+        createdAt: { type: string, format: date-time }
+
+    UserUpdateInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        role: { $ref: '#/components/schemas/Role' }
+        status: { type: string, enum: [ACTIVE, DISABLED] }
+
+    Interviewer:
+      type: object
+      additionalProperties: false
+      required: [id, name, email, role, available]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/Role' }
+        available:
+          type: [boolean, 'null']
+          description: '`null` when no time was sent'
+
+    Candidate:
+      type: object
+      additionalProperties: false
+      required: [id, name, email, position, outcome]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        position: { $ref: '#/components/schemas/Position' }
+        outcome: { $ref: '#/components/schemas/Outcome' }
+
+    CandidateInput:
+      type: object
+      additionalProperties: false
+      required: [name, email, position]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 254 }
+        position: { $ref: '#/components/schemas/Position' }
+
+    CandidateUpdateInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 254 }
+        position: { $ref: '#/components/schemas/Position' }
+
+    CandidateNote:
+      type: object
+      additionalProperties: false
+      required: [author, body, updatedAt]
+      properties:
+        author: { $ref: '#/components/schemas/PersonRef' }
+        body: { type: string }
+        updatedAt: { type: string, format: date-time }
+
+    CandidateDetail:
+      type: object
+      additionalProperties: false
+      required: [id, name, email, position, outcome, notes, upcomingMeetings, history]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        position: { $ref: '#/components/schemas/Position' }
+        outcome: { $ref: '#/components/schemas/Outcome' }
+        notes:
+          type: array
+          description: One note per person, latest edit first, including the current user's own
+          items: { $ref: '#/components/schemas/CandidateNote' }
+        upcomingMeetings:
+          type: array
+          description: Same definition and order as `view=upcoming`
+          items: { $ref: '#/components/schemas/MeetingWithFeedback' }
+        history:
+          type: array
+          description: Same definition and order as `view=history`
+          items: { $ref: '#/components/schemas/MeetingWithFeedback' }
+
+    Meeting:
+      type: object
+      description: No other fields are returned. Left open here only because `MeetingWithFeedback` extends it.
+      required: [id, title, description, startAt, endAt, status, type, candidate, interviewers, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description:
+          type: [string, 'null']
+          description: Notes of this meeting, `null` when empty
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/MeetingStatus' }
+        type: { $ref: '#/components/schemas/MeetingType' }
+        candidate: { $ref: '#/components/schemas/Candidate' }
+        interviewers:
+          type: array
+          description: Ordered by name. Empty when nobody is assigned yet.
+          items: { $ref: '#/components/schemas/PersonWithEmail' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    MeetingWithFeedback:
+      unevaluatedProperties: false
+      allOf:
+        - $ref: '#/components/schemas/Meeting'
+        - type: object
+          required: [feedback]
+          properties:
+            feedback:
+              type: array
+              description: Newest first
+              items: { $ref: '#/components/schemas/Feedback' }
+
+    InterviewerIds:
+      type: array
+      maxItems: 10
+      uniqueItems: true
+      description: |
+        Unknown ids, duplicates and newly added people who are not active give 400. The error item always uses
+        `field: interviewerIds`, without an index, and names the person when known.
+      items: { type: string, format: uuid }
+
+    MeetingFieldsInput:
+      type: object
+      required: [startAt, endAt, type]
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          description: When empty or missing, set to "Name – Position label", for example `Alice – Software Engineer`
+        description: { type: string, maxLength: 5000 }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        status:
+          allOf:
+            - $ref: '#/components/schemas/EditableMeetingStatus'
+          description: '`PENDING` when missing'
+        type: { $ref: '#/components/schemas/MeetingType' }
+        interviewerIds: { $ref: '#/components/schemas/InterviewerIds' }
+
+    MeetingCreateInput:
+      description: Send exactly one of `candidateId` and `candidate`.
+      unevaluatedProperties: false
+      allOf:
+        - $ref: '#/components/schemas/MeetingFieldsInput'
+        - oneOf:
+            - type: object
+              required: [candidateId]
+              properties:
+                candidateId: { type: string, format: uuid }
+            - type: object
+              required: [candidate]
+              properties:
+                candidate: { $ref: '#/components/schemas/CandidateInput' }
+
+    MeetingUpdateInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          description: An empty title is generated again from the candidate's current name and position
+        description:
+          type: string
+          maxLength: 5000
+          description: Send an empty string to clear it
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/EditableMeetingStatus' }
+        type: { $ref: '#/components/schemas/MeetingType' }
+        interviewerIds:
+          allOf:
+            - $ref: '#/components/schemas/InterviewerIds'
+          description: Replaces the whole list. People already in the meeting may stay even if their account was disabled later.
+
+    FeedbackInput:
+      type: object
+      additionalProperties: false
+      required: [rating, comment]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, minLength: 1, maxLength: 5000 }
+
+    Feedback:
+      type: object
+      additionalProperties: false
+      required: [id, rating, comment, author, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string }
+        author: { $ref: '#/components/schemas/PersonRef' }
+        createdAt: { type: string, format: date-time }
+
+    Activity:
+      type: object
+      additionalProperties: false
+      required: [id, action, createdAt, actor, changes]
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string, enum: [CREATED, UPDATED, CANCELLED] }
+        createdAt: { type: string, format: date-time }
+        actor: { $ref: '#/components/schemas/PersonRef' }
+        changes:
+          type: array
+          description: Only filled for `UPDATED`. Empty for `CREATED` and `CANCELLED`.
+          items: { $ref: '#/components/schemas/ActivityChange' }
+
+    ActivityChange:
+      type: object
+      additionalProperties: false
+      required: [field, from, to]
+      description: |
+        `interviewers` carries arrays of names. `description` always has `from` and `to` set to `null`,
+        because the text itself is not stored. Every other field carries strings.
+      properties:
+        field: { type: string, enum: [title, description, startAt, endAt, status, type, interviewers] }
+        from: { $ref: '#/components/schemas/ActivityValue' }
+        to: { $ref: '#/components/schemas/ActivityValue' }
+
+    ActivityValue:
+      oneOf:
+        - type: string
+        - type: array
+          items: { type: string }
+        - type: 'null'
+
+    Pagination:
+      type: object
+      additionalProperties: false
+      required: [page, pageSize, total, totalPages]
+      properties:
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0, description: 0 when there is nothing }
+
+    ErrorCode:
+      type: string
+      enum:
+        - VALIDATION_ERROR
+        - UNAUTHENTICATED
+        - INVALID_CREDENTIALS
+        - FORBIDDEN
+        - ACCOUNT_PENDING
+        - ACCOUNT_DISABLED
+        - NOT_FOUND
+        - CANDIDATE_OVERLAP
+        - INTERVIEWER_OVERLAP
+        - MEETING_CANCELLED
+        - MEETING_ENDED
+        - MEETING_NOT_STARTED
+        - CANDIDATE_CLOSED
+        - CANDIDATE_HAS_UPCOMING
+        - CANDIDATE_EXISTS
+        - EMAIL_TAKEN
+        - CANNOT_CHANGE_SELF
+        - RATE_LIMITED
+        - INTERNAL_ERROR
+        - SERVICE_UNAVAILABLE
+
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: { $ref: '#/components/schemas/ErrorCode' }
+            message: { type: string }
+            details:
+              type: array
+              description: |
+                Always sent with `VALIDATION_ERROR`. Sent with the overlap errors, one item per person, unless the
+                conflicting meeting disappeared in the meantime. Nested fields use dots, for example `candidate.email`.
+              items:
+                type: object
+                additionalProperties: false
+                required: [field, message]
+                properties:
+                  field: { type: string }
+                  message: { type: string }
+            candidate:
+              allOf:
+                - $ref: '#/components/schemas/Candidate'
+              description: Only with `CANDIDATE_EXISTS`
