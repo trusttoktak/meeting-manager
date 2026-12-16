@@ -1,0 +1,20 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+.env
+.env.*
+!.env.example
+
+# Local Claude Code settings
+**/.claude/settings.local.json
+
+# Local working notes
+docs/tasks/
+STATUS.md
+sessions/
+
+# Original assignment document
+*.docx
