@@ -1,0 +1,56 @@
+# Runs the whole app: docker compose up --build, then open http://localhost:8080
+# The default values below are for local use only. Set real ones when deploying.
+name: meeting-manager
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: meetings
+      POSTGRES_PASSWORD: meetings
+      POSTGRES_DB: meetings
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql, not /var/lib/postgresql/data
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U meetings -d meetings"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://meetings:meetings@db:5432/meetings
+      JWT_SECRET: ${JWT_SECRET:-local-development-only-secret-change-me}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-Interview#2026}
+      TRUST_PROXY: 1
+      # Safari does not store Secure cookies on http://localhost
+      COOKIE_SECURE: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  frontend:
+    build: ./frontend
+    environment:
+      PORT: 8080
+      API_UPSTREAM: http://backend:3000
+    ports:
+      - "8080:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  db-data:
