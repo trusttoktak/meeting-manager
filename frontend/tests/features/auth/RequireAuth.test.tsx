@@ -7,7 +7,7 @@ import { createQueryClient } from '../../../src/api/queryClient';
 import { RequireAuth } from '../../../src/features/auth/RequireAuth';
 import { ids, signInAs } from '../../../src/mocks/db';
 import { ThemeProvider } from '../../../src/theme/ThemeProvider';
-import { logIn, loginButton, logoutButton, PAGE } from '../../auth-steps';
+import { expectDashboard, logIn, loginButton, logoutButton, PAGE } from '../../auth-steps';
 import { renderApp, setupMockApi } from '../../render-app';
 
 setupMockApi();
@@ -20,7 +20,7 @@ describe('a page that needs a login (SPEC 3)', () => {
     expect(screen.queryByText('Your session has expired')).not.toBeInTheDocument();
     await logIn();
     await logoutButton();
-    expect(currentPath()).toBe('/');
+    await expectDashboard(currentPath);
   });
 
   it('stays on the page when a logged-in user opens or refreshes it', async () => {

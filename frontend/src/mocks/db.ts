@@ -1,4 +1,5 @@
 import type { Activity, Candidate, Feedback, Position, Role, User } from '../api/types';
+import { candidateHeading } from '../features/candidates/labels';
 import type { Db, MeetingRow, MeetingSeed, NoteRow } from './types';
 
 /** Same people as the sample data in SPEC 7. Everything lives in memory and starts over on refresh. */
@@ -18,18 +19,6 @@ export const ids = {
   nok: fixedId(1, 5),
   alice: fixedId(2, 1),
 };
-
-const positionLabels: Record<Position, string> = {
-  SOFTWARE_ENGINEER: 'Software Engineer',
-  BACKEND_ENGINEER: 'Backend Engineer',
-  FRONTEND_ENGINEER: 'Frontend Engineer',
-  FULLSTACK_ENGINEER: 'Full Stack Engineer',
-  QA_ENGINEER: 'QA Engineer',
-  DEVOPS_ENGINEER: 'DevOps Engineer',
-};
-
-export const defaultTitle = (candidate: Pick<Candidate, 'name' | 'position'>) =>
-  `${candidate.name} – ${positionLabels[candidate.position]}`;
 
 const candidateSeeds: [name: string, position: Position, outcome?: Candidate['outcome']][] = [
   ['Alice', 'SOFTWARE_ENGINEER'],
@@ -116,7 +105,7 @@ function createDb(): Db {
     }
     return {
       id: fixedId(3, index + 1),
-      title: seed.title ?? defaultTitle(candidate),
+      title: seed.title ?? candidateHeading(candidate),
       description: seed.notes ?? null,
       startAt: start.toISOString(),
       endAt,

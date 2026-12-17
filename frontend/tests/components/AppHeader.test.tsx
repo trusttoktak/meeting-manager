@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { ids, signInAs } from '../../src/mocks/db';
-import { loginButton, logoutButton } from '../auth-steps';
+import { expectDashboard, loginButton, logoutButton } from '../auth-steps';
 import { renderApp, setupMockApi } from '../render-app';
 import { stubDevice } from '../system-theme';
 
@@ -59,7 +59,7 @@ describe('menu (SPEC 4.8)', () => {
     await userEvent.click(open);
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Menu' })).getByRole('link', { name: 'Meetings' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument());
-    expect(currentPath()).toBe('/');
+    await expectDashboard(currentPath);
   });
 });
 

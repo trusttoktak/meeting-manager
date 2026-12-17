@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { db, ids, MOCK_PASSWORD, signInAs } from '../../src/mocks/db';
-import { logIn, loginButton, logoutButton } from '../auth-steps';
+import { expectDashboard, logIn, loginButton, logoutButton } from '../auth-steps';
 import { renderApp, setupMockApi } from '../render-app';
 
 const server = setupMockApi();
@@ -13,14 +13,14 @@ describe('login (SPEC 3, 4.1)', () => {
     const { currentPath } = renderApp('/login');
     await logIn();
     await logoutButton();
-    expect(currentPath()).toBe('/');
+    await expectDashboard(currentPath);
   });
 
   it('sends someone who is logged in from /login to the dashboard', async () => {
     signInAs(ids.dan);
     const { currentPath } = renderApp('/login');
     await logoutButton();
-    expect(currentPath()).toBe('/');
+    await expectDashboard(currentPath);
   });
 
   it.each([
@@ -176,6 +176,6 @@ describe('login (SPEC 3, 4.1)', () => {
     await userEvent.click(screen.getByLabelText('Email'));
     await userEvent.keyboard(`dan@example.com{Tab}${MOCK_PASSWORD}{Enter}`);
     await logoutButton();
-    expect(currentPath()).toBe('/');
+    await expectDashboard(currentPath);
   });
 });

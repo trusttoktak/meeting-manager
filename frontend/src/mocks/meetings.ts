@@ -1,5 +1,6 @@
 import type { Activity, Candidate, CandidateDetail, FeedbackInput, Meeting, MeetingCreateInput, MeetingUpdateInput, User } from '../api/types';
-import { db, defaultTitle, newId } from './db';
+import { candidateHeading } from '../features/candidates/labels';
+import { db, newId } from './db';
 import { forbidden, invalid, MockError, notFound, secured } from './http';
 import type { Context, Details, MeetingRow } from './types';
 
@@ -174,7 +175,7 @@ async function createMeeting({ body, user }: Context) {
   const now = new Date().toISOString();
   const meeting: MeetingRow = {
     id: newId(),
-    title: input.title?.trim() || defaultTitle(candidate),
+    title: input.title?.trim() || candidateHeading(candidate),
     description: input.description?.trim() || null,
     startAt: utc(input.startAt),
     endAt: utc(input.endAt),
@@ -228,7 +229,7 @@ async function updateMeeting({ body, id, user }: Context) {
   checkOverlap(candidate, interviewerIds, startAt, endAt, meeting.id);
 
   const before = toMeeting(meeting);
-  if (input.title !== undefined) meeting.title = input.title.trim() || defaultTitle(candidate);
+  if (input.title !== undefined) meeting.title = input.title.trim() || candidateHeading(candidate);
   if (input.description !== undefined) meeting.description = input.description.trim() || null;
   meeting.startAt = startAt;
   meeting.endAt = endAt;

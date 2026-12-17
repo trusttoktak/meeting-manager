@@ -4,14 +4,20 @@ import { ApiError, errorMessage, WAKING_MESSAGE } from '../api/errors';
 import { StateCard } from './StateCard';
 import { useWaking } from './useWaking';
 
+interface PageStatusProps {
+  query: LoadingQuery;
+  title?: string;
+  level?: 1 | 2;
+}
+
 interface LoadingQuery {
   isFetching: boolean;
   failureReason: unknown;
   refetch: () => unknown;
 }
 
-/** Stands in for a page that has no data yet: loading, or failed with a way to try again. */
-export function PageStatus({ query, title = "Couldn't load the page" }: { query: LoadingQuery; title?: string }) {
+/** Stands in for a page, or a part of it, that has no data yet: loading, or failed with a way to try again. */
+export function PageStatus({ query, title = "Couldn't load the page", level }: PageStatusProps) {
   const { isFetching, failureReason, refetch } = query;
   const waking = useWaking(isFetching, failureReason);
 
@@ -31,6 +37,7 @@ export function PageStatus({ query, title = "Couldn't load the page" }: { query:
   return (
     <StateCard
       role="alert"
+      level={level}
       icon={<CloseCircleFilled />}
       danger
       title={title}

@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw/http';
 import { afterEach, describe, expect, it } from 'vitest';
 import { request } from '../../../src/api/client';
 import { ids, signInAs } from '../../../src/mocks/db';
-import { logIn, loginButton, logoutButton, PAGE } from '../../auth-steps';
+import { expectDashboard, logIn, loginButton, logoutButton, PAGE } from '../../auth-steps';
 import { renderApp, setupMockApi } from '../../render-app';
 
 const server = setupMockApi();
@@ -137,7 +137,7 @@ describe('a login always opens the dashboard (SPEC 3)', () => {
   async function expectDashboardAfterLogin(currentPath: () => string) {
     await logIn('dan@example.com');
     await logoutButton();
-    expect(currentPath()).toBe('/');
+    await expectDashboard(currentPath);
   }
 
   it('after a logout, also after going back to the page', async () => {

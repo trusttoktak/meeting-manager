@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { ids, signInAs } from '../../src/mocks/db';
+import { expectDashboard } from '../auth-steps';
 import { renderApp, setupMockApi } from '../render-app';
 
 setupMockApi();
@@ -12,6 +13,6 @@ describe('not found (SPEC 4, every page)', () => {
     const { currentPath } = renderApp('/no/such/page');
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('link', { name: 'Back to Dashboard' }));
-    expect(currentPath()).toBe('/');
+    await expectDashboard(currentPath);
   });
 });

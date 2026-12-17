@@ -1,0 +1,82 @@
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Meeting } from '../../../src/api/types';
+import { MeetingCard } from '../../../src/features/meetings/MeetingCard';
+import { ThemeProvider } from '../../../src/theme/ThemeProvider';
+import { stubDevice } from '../../system-theme';
+
+const dan = { id: 'd', name: 'Dan', email: 'dan@example.com' };
+const mia = { id: 'm', name: 'Mia', email: 'mia@example.com' };
+// The example of SPEC 8
+const meeting: Meeting = {
+  id: 'meeting-1',
+  title: 'Alice – Software Engineer',
+  description: null,
+  startAt: '2026-12-18T03:00:00.000Z',
+  endAt: '2026-12-18T04:00:00.000Z',
+  status: 'CONFIRMED',
+  type: 'GOOGLE_MEET',
+  candidate: { id: 'alice', name: 'Alice', email: 'alice@example.com', position: 'SOFTWARE_ENGINEER', outcome: 'IN_PROGRESS' },
+  interviewers: [dan, mia],
+  createdAt: '2026-12-16T02:00:00.000Z',
+  updatedAt: '2026-12-16T02:00:00.000Z',
+};
+
+const show = (changes: Partial<Meeting> = {}) =>
+  render(<MemoryRouter><ThemeProvider><MeetingCard meeting={{ ...meeting, ...changes }} /></ThemeProvider></MemoryRouter>);
+
+describe('meeting card (SPEC 4.2)', () => {
+  beforeEach(() => { stubDevice(); });
+
+  it('shows who, when, how and by whom, without email addresses', () => {
+    const { container } = show();
+    expect(screen.getByRole('heading', { name: 'Alice – Software Engineer' })).toBeInTheDocument();
+    for (const text of ['Dec 18, 2026 · 10:00 AM – 11:00 AM', 'Google Meet', 'Interviewers: Dan, Mia', 'Confirmed']) {
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+    expect(container).not.toHaveTextContent('@');
+  });
+
+  it('shows a title of its own under the heading', () => {
+    show({ title: 'Round 2 – System design' });
+    expect(screen.getByRole('heading', { name: 'Alice – Software Engineer' })).toBeInTheDocument();
+    expect(screen.getByText('Round 2 – System design')).toBeInTheDocument();
+  });
+
+  it('does not repeat a title that is the same as the heading', () => {
+    show();
+    expect(screen.getAllByText('Alice – Software Engineer')).toHaveLength(1);
+  });
+
+  it('says when there is no interviewer yet', () => {
+    show({ interviewers: [] });
+    expect(screen.getByText('No interviewer yet')).toBeInTheDocument();
+    expect(screen.queryByText(/Interviewers:/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['PENDING', 'Pending'],
+    ['CANCELLED', 'Cancelled'],
+  ] as const)('names the status %s', (status, text) => {
+    show({ status });
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['ONSITE', 'Onsite'],
+    ['ZOOM', 'Zoom'],
+  ] as const)('names the type %s', (type, text) => {
+    show({ type });
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it.each([false, true])('links to the candidate, by a name that tells the cards apart (mobile: %s)', (mobile) => {
+    stubDevice({ mobile });
+    show();
+    const link = screen.getByRole('link', { name: 'View Details: Alice – Software Engineer' });
+    expect(link).toHaveTextContent('View Details');
+    expect(link).toHaveAttribute('href', '/candidates/alice');
+    expect(screen.getAllByText('Confirmed')).toHaveLength(1);
+  });
+});
