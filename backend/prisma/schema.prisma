@@ -1,0 +1,187 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  RECRUITER
+  INTERVIEWER
+
+  @@map("role")
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  DISABLED
+
+  @@map("user_status")
+}
+
+enum Position {
+  SOFTWARE_ENGINEER
+  BACKEND_ENGINEER
+  FRONTEND_ENGINEER
+  FULLSTACK_ENGINEER
+  QA_ENGINEER
+  DEVOPS_ENGINEER
+
+  @@map("position")
+}
+
+enum Outcome {
+  IN_PROGRESS
+  PASSED
+  REJECTED
+
+  @@map("outcome")
+}
+
+enum MeetingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+
+  @@map("meeting_status")
+}
+
+enum MeetingType {
+  ONSITE
+  ZOOM
+  GOOGLE_MEET
+
+  @@map("meeting_type")
+}
+
+enum ActivityAction {
+  CREATED
+  UPDATED
+  CANCELLED
+
+  @@map("activity_action")
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique @db.VarChar(254)
+  name         String     @db.VarChar(100)
+  passwordHash String     @map("password_hash")
+  role         Role       @default(INTERVIEWER)
+  status       UserStatus @default(PENDING)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  createdMeetings Meeting[]
+  interviews      MeetingInterviewer[]
+  activities      MeetingActivity[]
+  feedback        Feedback[]
+  candidateNotes  CandidateNote[]
+
+  @@map("users")
+}
+
+model Candidate {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique @db.VarChar(254)
+  name      String   @db.VarChar(100)
+  position  Position
+  outcome   Outcome  @default(IN_PROGRESS)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  meetings Meeting[]
+  notes    CandidateNote[]
+
+  @@map("candidates")
+}
+
+/// The migration also adds the `meetings_no_overlap` exclusion constraint (R3), which Prisma cannot express.
+model Meeting {
+  id          String        @id @default(uuid()) @db.Uuid
+  candidateId String        @map("candidate_id") @db.Uuid
+  createdById String        @map("created_by_id") @db.Uuid
+  title       String        @db.VarChar(200)
+  description String?
+  startAt     DateTime      @map("start_at") @db.Timestamptz(3)
+  endAt       DateTime      @map("end_at") @db.Timestamptz(3)
+  status      MeetingStatus @default(PENDING)
+  type        MeetingType
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  candidate    Candidate            @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  createdBy    User                 @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  interviewers MeetingInterviewer[]
+  activities   MeetingActivity[]
+  feedback     Feedback[]
+
+  /// Target of the composite foreign key in `meeting_interviewers`
+  @@unique([id, startAt, endAt, status])
+  @@index([startAt, id])
+  @@map("meetings")
+}
+
+/// `startAt`, `endAt` and `status` are copies kept in sync by the cascading foreign key. Never update them directly.
+/// The migration also adds the `interviewers_no_overlap` exclusion constraint (R8), which Prisma cannot express.
+model MeetingInterviewer {
+  meetingId String        @map("meeting_id") @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  startAt   DateTime      @map("start_at") @db.Timestamptz(3)
+  endAt     DateTime      @map("end_at") @db.Timestamptz(3)
+  status    MeetingStatus
+
+  meeting Meeting @relation(fields: [meetingId, startAt, endAt, status], references: [id, startAt, endAt, status], onDelete: Cascade, onUpdate: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([meetingId, userId])
+  @@map("meeting_interviewers")
+}
+
+model MeetingActivity {
+  id        String         @id @default(uuid()) @db.Uuid
+  meetingId String         @map("meeting_id") @db.Uuid
+  actorId   String         @map("actor_id") @db.Uuid
+  action    ActivityAction
+  changes   Json           @default("[]")
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  actor   User    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([meetingId, createdAt])
+  @@map("meeting_activities")
+}
+
+model Feedback {
+  id        String   @id @default(uuid()) @db.Uuid
+  meetingId String   @map("meeting_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  author  User    @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([meetingId, createdAt])
+  @@map("feedback")
+}
+
+model CandidateNote {
+  candidateId String   @map("candidate_id") @db.Uuid
+  authorId    String   @map("author_id") @db.Uuid
+  body        String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@id([candidateId, authorId])
+  @@map("candidate_notes")
+}
