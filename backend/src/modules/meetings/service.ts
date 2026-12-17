@@ -5,6 +5,7 @@ import { containsText } from '../../lib/search.js';
 import { isUniqueViolation, runTransaction, violatedExclusion } from '../../lib/transaction.js';
 import type { SessionUser } from '../auth/types.js';
 import { POSITION_LABELS, candidateExists, lockCandidate } from '../candidates/service.js';
+import { toCalendarFile } from './calendar.js';
 import { feedbackInclude, meetingInclude, toFeedback, toMeeting, type MeetingRow } from './mapper.js';
 import type { CreateMeetingInput, FeedbackInput, ListMeetingsQuery, UpdateMeetingInput } from './schema.js';
 import type { ActivityChange, Booking, FeedbackResponse, MeetingListResponse, MeetingResponse } from './types.js';
@@ -48,6 +49,13 @@ export async function getMeeting(db: PrismaClient, id: string): Promise<MeetingR
   const row = await db.meeting.findUnique({ where: { id }, include: meetingInclude });
   if (!row) throw notFound();
   return toMeeting(row);
+}
+
+export async function getCalendarFile(db: PrismaClient, id: string): Promise<string> {
+  const meeting = await db.meeting.findUnique({ where: { id } });
+  if (!meeting) throw notFound();
+  checkNotCancelled(meeting);
+  return toCalendarFile(meeting);
 }
 
 export async function createMeeting(

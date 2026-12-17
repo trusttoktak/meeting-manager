@@ -10,6 +10,7 @@ import {
   checkMeetingExists,
   createMeeting,
   deleteMeeting,
+  getCalendarFile,
   getMeeting,
   listMeetings,
   updateMeeting,
@@ -39,6 +40,11 @@ export function meetingRoutes(db: PrismaClient): Router {
 
   router.get('/:id', requirePermission('meeting:read'), async (request, response) => {
     response.json(await getMeeting(db, pathId(request)));
+  });
+
+  router.get('/:id/ics', requirePermission('meeting:read'), async (request, response) => {
+    const file = await getCalendarFile(db, pathId(request));
+    response.type('text/calendar').set('Content-Disposition', 'attachment; filename="meeting.ics"').send(file);
   });
 
   router.patch(
