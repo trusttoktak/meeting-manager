@@ -44,6 +44,7 @@ tests/
 **Type**
 - Type ของ API อยู่ที่ `src/api/types.ts` ที่เดียว
 - Type ของข้อมูลหรือสถานะอยู่ใน `types.ts` ของหมวดนั้น เช่น `features/auth/types.ts`, `theme/types.ts` แม้ตอนนี้ใช้แค่ไฟล์เดียว ห้ามแยกตาม page
+- ใช้ `interface` กับโครงสร้าง object ที่เขียนเอง ใช้ `type` กับ union, intersection, utility type และ type ที่สร้างจากของอื่น เช่น `openapi.yaml` ส่วน props สั้น ๆ เขียนในวงเล็บของ component ได้
 - Props อยู่ไฟล์เดียวกับ component ส่วน generic ที่ใช้ภายในไฟล์เดียว เช่นใน `api/client.ts` ไม่ต้องย้าย
 
 **หน้าจอ**

@@ -46,6 +46,7 @@ tests/
 **Type**
 - Type ของข้อมูลอยู่ใน `types.ts` ของ module นั้น แม้ตอนนี้ใช้แค่ไฟล์เดียว
 - Type ที่สร้างจากค่าอื่น เช่น `z.infer<typeof loginSchema>` อยู่ไฟล์เดียวกับค่านั้น ห้ามพิมพ์ซ้ำเอง
+- ใช้ `interface` กับโครงสร้าง object และ API response ที่เขียนเอง ใช้ `type` กับ union, intersection, utility type และ type ที่สร้างจากของอื่น เช่น Zod หรือ Prisma
 - ไฟล์ใน `lib/` ที่มีเรื่องเดียว เช่น `errors.ts` เก็บ type ไว้ในไฟล์ได้
 
 **สิทธิ์**
