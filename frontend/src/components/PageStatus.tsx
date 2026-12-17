@@ -12,7 +12,7 @@ interface PageStatusProps {
 
 interface LoadingQuery {
   isFetching: boolean;
-  failureReason: unknown;
+  failureReason: Error | null;
   refetch: () => unknown;
 }
 

@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw/http';
+import type { Method, Operation, PathWith, Result } from '../api/client';
 import type { ErrorBody, ErrorCode, Permission, Role } from '../api/types';
 import { db } from './db';
 import type { Context, Details } from './types';
@@ -37,7 +38,13 @@ export const invalid = (details: Details) => new MockError(400, 'VALIDATION_ERRO
 export const notFound = () => new MockError(404, 'NOT_FOUND', 'Not found.');
 export const forbidden = () => new MockError(403, 'FORBIDDEN', 'You do not have permission to do this.');
 
-type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
+type MaybePromise<T> = T | Promise<T>;
+
+/** What the contract says that the endpoint answers, alone or in a response with its own status or headers. */
+type Answer<M extends Method, P extends PathWith<M>> = MaybePromise<Result<Operation<M, P>> | HttpResponse<Result<Operation<M, P>>>>;
+
+/** "/meetings/{id}" of the contract is "/meetings/:id" for MSW. */
+const route = (path: string) => `/api${path.replace(/\{(\w+)\}/g, ':$1')}`;
 
 /** Sends what the handler returns: a Response as is, nothing as 204, anything else as JSON. */
 async function respond(run: () => unknown) {
@@ -56,12 +63,17 @@ const bodyOf =
   async <T>() =>
     (await request.json()) as T;
 
-export function open(method: Method, path: string, handler: (context: Pick<Context, 'body'>) => unknown) {
-  return http[method](`/api${path}`, ({ request }) => respond(() => handler({ body: bodyOf(request) })));
+export function open<M extends Method, P extends PathWith<M>>(method: M, path: P, handler: (context: Pick<Context, 'body'>) => Answer<M, P>) {
+  return http[method](route(path), ({ request }) => respond(() => handler({ body: bodyOf(request) })));
 }
 
-export function secured(method: Method, path: string, permission: Permission | null, handler: (context: Context) => unknown) {
-  return http[method](`/api${path}`, ({ request, params, cookies }) =>
+export function secured<M extends Method, P extends PathWith<M>>(
+  method: M,
+  path: P,
+  permission: Permission | null,
+  handler: (context: Context) => Answer<M, P>,
+) {
+  return http[method](route(path), ({ request, params, cookies }) =>
     respond(() => {
       // The cookie keeps the session over a refresh. Node has no cookie jar, so tests rely on the db.
       const userId = db.sessionUserId ?? cookies.session;

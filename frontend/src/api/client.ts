@@ -1,23 +1,22 @@
 import { ApiError, isErrorResponse, LONG_WAIT, UnreachableError } from './errors';
 import type { paths } from './schema';
 
-type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
+export type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
-/** Leaves out the calendar file: it is not JSON, so the page links to it instead. */
-type PathWith<M extends Method> = {
-  [P in keyof paths]: paths[P] extends Record<M, { responses: infer R }>
-    ? R extends { 200: { content: { 'text/calendar': string } } }
-      ? never
-      : P
-    : never;
+export type PathWith<M extends Method> = {
+  [P in keyof paths]: paths[P] extends Record<M, { responses: unknown }> ? P : never;
 }[keyof paths];
 
-type Operation<M extends Method, P extends PathWith<M>> = paths[P][M & keyof paths[P]];
+/** Leaves out the calendar file: it is not JSON, so the page links to it instead. */
+type JsonPathWith<M extends Method> = Exclude<PathWith<M>, '/meetings/{id}/ics'>;
 
-type JsonOf<T> = T extends { content: { 'application/json': infer Body } } ? Body : undefined;
+export type Operation<M extends Method, P extends PathWith<M>> = paths[P][M & keyof paths[P]];
 
-type Result<Op> = Op extends { responses: infer R }
-  ? { [Status in keyof R]: Status extends 200 | 201 | 204 ? JsonOf<R[Status]> : never }[keyof R]
+type ContentOf<T> = T extends { content: Record<string, infer Body> } ? Body : undefined;
+
+/** What a successful call answers */
+export type Result<Op> = Op extends { responses: infer R }
+  ? { [Status in keyof R]: Status extends 200 | 201 | 204 ? ContentOf<R[Status]> : never }[keyof R]
   : never;
 
 type PathOptions<Op> = Op extends { parameters: { path: infer Path } } ? { path: Path } : { path?: never };
@@ -49,7 +48,7 @@ function buildUrl(path: string, options: AnyOptions) {
  * Rejects with ApiError, UnreachableError, or the AbortError of an aborted signal.
  * There is no timeout on purpose: a sleeping server can take more than a minute to answer (SPEC 10).
  */
-export async function request<M extends Method, P extends PathWith<M>>(
+export async function request<M extends Method, P extends JsonPathWith<M>>(
   method: M,
   path: P,
   ...[options]: Arguments<Operation<M, P>>

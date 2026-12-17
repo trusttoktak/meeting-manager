@@ -7,7 +7,7 @@ const WAKING_RETRIES = 20;
 const WAKING_RETRY_DELAY = 5_000;
 
 export function createQueryClient() {
-  const onError = (error: unknown) => endExpiredSession(client, error);
+  const onError = (error: Error) => endExpiredSession(client, error);
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError }),
     mutationCache: new MutationCache({ onError }),

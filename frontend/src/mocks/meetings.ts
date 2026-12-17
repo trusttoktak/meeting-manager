@@ -1,4 +1,5 @@
-import type { Activity, Candidate, CandidateDetail, FeedbackInput, Meeting, MeetingCreateInput, MeetingUpdateInput, User } from '../api/types';
+import { HttpResponse } from 'msw/http';
+import type { Activity, Candidate, CandidateDetail, Feedback, FeedbackInput, Meeting, MeetingCreateInput, MeetingUpdateInput, User } from '../api/types';
 import { candidateHeading } from '../features/candidates/labels';
 import { db, newId } from './db';
 import { forbidden, invalid, MockError, notFound, secured } from './http';
@@ -191,7 +192,7 @@ async function createMeeting({ body, user }: Context) {
   if (fresh) db.candidates.push(candidate);
   db.meetings.push(meeting);
   log(meeting, user, 'CREATED');
-  return Response.json(toMeeting(meeting), { status: 201 });
+  return HttpResponse.json<Meeting>(toMeeting(meeting), { status: 201 });
 }
 
 function diff(before: Meeting, after: Meeting) {
@@ -271,7 +272,7 @@ async function addFeedback({ body, can, id, user }: Context) {
     createdAt: new Date().toISOString(),
   };
   meeting.feedback.unshift(feedback);
-  return Response.json(feedback, { status: 201 });
+  return HttpResponse.json<Feedback>(feedback, { status: 201 });
 }
 
 function calendarFile({ id }: Context) {
@@ -291,7 +292,7 @@ function calendarFile({ id }: Context) {
     'END:VEVENT',
     'END:VCALENDAR',
   ];
-  return new Response(`${lines.join('\r\n')}\r\n`, {
+  return new HttpResponse<string>(`${lines.join('\r\n')}\r\n`, {
     headers: { 'Content-Type': 'text/calendar', 'Content-Disposition': 'attachment; filename="meeting.ics"' },
   });
 }
@@ -299,13 +300,13 @@ function calendarFile({ id }: Context) {
 export const meetingHandlers = [
   secured('get', '/meetings', 'meeting:read', listMeetings),
   secured('post', '/meetings', 'meeting:create', createMeeting),
-  secured('get', '/meetings/:id', 'meeting:read', ({ id }) => toMeeting(find(db.meetings, id))),
-  secured('patch', '/meetings/:id', 'meeting:update', updateMeeting),
-  secured('delete', '/meetings/:id', 'meeting:delete', ({ id }) => {
+  secured('get', '/meetings/{id}', 'meeting:read', ({ id }) => toMeeting(find(db.meetings, id))),
+  secured('patch', '/meetings/{id}', 'meeting:update', updateMeeting),
+  secured('delete', '/meetings/{id}', 'meeting:delete', ({ id }): undefined => {
     db.meetings.splice(db.meetings.indexOf(find(db.meetings, id)), 1);
   }),
-  secured('post', '/meetings/:id/cancel', 'meeting:cancel', cancelMeeting),
-  secured('get', '/meetings/:id/activity', 'meeting:read', ({ id }) => ({ data: find(db.meetings, id).activity.slice(0, 50) })),
-  secured('get', '/meetings/:id/ics', 'meeting:read', calendarFile),
-  secured('post', '/meetings/:id/feedback', 'feedback:create', addFeedback),
+  secured('post', '/meetings/{id}/cancel', 'meeting:cancel', cancelMeeting),
+  secured('get', '/meetings/{id}/activity', 'meeting:read', ({ id }) => ({ data: find(db.meetings, id).activity.slice(0, 50) })),
+  secured('get', '/meetings/{id}/ics', 'meeting:read', calendarFile),
+  secured('post', '/meetings/{id}/feedback', 'feedback:create', addFeedback),
 ];

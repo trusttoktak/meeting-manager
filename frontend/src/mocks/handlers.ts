@@ -27,7 +27,7 @@ async function register({ body }: Pick<Context, 'body'>) {
   if (db.users.some((user) => user.email === email)) throw new MockError(409, 'EMAIL_TAKEN', 'This email already has an account.');
   db.users.push({ id: newId(), name: input.name.trim(), email, role: 'INTERVIEWER', status: 'PENDING', createdAt: new Date().toISOString() });
   db.passwords.set(email, input.password);
-  return Response.json({ status: 'PENDING' }, { status: 201 });
+  return HttpResponse.json<{ status: 'PENDING' }>({ status: 'PENDING' }, { status: 201 });
 }
 
 /** R10 */
@@ -39,12 +39,12 @@ async function login({ body }: Pick<Context, 'body'>) {
   if (user.status === 'PENDING') throw new MockError(403, 'ACCOUNT_PENDING', 'Your account is waiting for approval.');
   if (user.status === 'DISABLED') throw new MockError(403, 'ACCOUNT_DISABLED', 'Your account has been disabled.');
   db.sessionUserId = user.id;
-  return HttpResponse.json(toSession(user), { headers: { 'Set-Cookie': `session=${user.id}; Path=/; SameSite=Lax` } });
+  return HttpResponse.json<Session>(toSession(user), { headers: { 'Set-Cookie': `session=${user.id}; Path=/; SameSite=Lax` } });
 }
 
 function logout() {
   db.sessionUserId = null;
-  return new HttpResponse(null, { status: 204, headers: { 'Set-Cookie': 'session=; Path=/; Max-Age=0' } });
+  return new HttpResponse<undefined>(null, { status: 204, headers: { 'Set-Cookie': 'session=; Path=/; Max-Age=0' } });
 }
 
 function searchCandidates({ query }: Context) {
@@ -122,11 +122,11 @@ export const handlers = [
   secured('get', '/auth/me', null, ({ user }) => toSession(user)),
   ...meetingHandlers,
   secured('get', '/candidates', 'candidate:read', searchCandidates),
-  secured('get', '/candidates/:id', 'candidate:read', ({ id }) => toDetail(find(db.candidates, id))),
-  secured('patch', '/candidates/:id', 'candidate:update', updateCandidate),
-  secured('put', '/candidates/:id/notes', 'candidate:update-notes', saveNote),
-  secured('put', '/candidates/:id/outcome', 'candidate:update-outcome', setOutcome),
+  secured('get', '/candidates/{id}', 'candidate:read', ({ id }) => toDetail(find(db.candidates, id))),
+  secured('patch', '/candidates/{id}', 'candidate:update', updateCandidate),
+  secured('put', '/candidates/{id}/notes', 'candidate:update-notes', saveNote),
+  secured('put', '/candidates/{id}/outcome', 'candidate:update-outcome', setOutcome),
   secured('get', '/interviewers', 'meeting:create', listInterviewers),
   secured('get', '/users', 'user:manage', () => ({ data: db.users.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt)) })),
-  secured('patch', '/users/:id', 'user:manage', updateUser),
+  secured('patch', '/users/{id}', 'user:manage', updateUser),
 ];
