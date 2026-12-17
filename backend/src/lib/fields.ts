@@ -1,0 +1,37 @@
+import { z } from 'zod';
+
+/** PostgreSQL cannot store the NUL character in text. */
+const WITHOUT_NUL = /^[^\0]*$/;
+
+/** Trimmed text. An empty value is allowed: add `.min(1)` with `requiredText` when it is not. */
+export const text = (max: number) =>
+  z
+    .string('Enter text.')
+    .trim()
+    .max(max, `Use at most ${max} characters.`)
+    .regex(WITHOUT_NUL, 'This text contains a character that is not allowed.');
+
+export const requiredText = (max: number, message: string) =>
+  z
+    .string(message)
+    .trim()
+    .min(1, message)
+    .max(max, `Use at most ${max} characters.`)
+    .regex(WITHOUT_NUL, 'This text contains a character that is not allowed.');
+
+/** Trimmed and stored in lower case, so that the same address always compares equal. */
+export const emailField = z
+  .string('Enter an email.')
+  .trim()
+  .toLowerCase()
+  .pipe(z.email('Enter a valid email.').max(254, 'Use at most 254 characters.'));
+
+export const idField = (message: string) => z.guid(message).toLowerCase();
+
+const DATE_MESSAGE = 'Enter a date and time with a time zone.';
+
+/** Needs `Z` or an offset. An offset can push the year out of the range that PostgreSQL and ISO strings share. */
+export const dateTimeField = z.iso
+  .datetime({ offset: true, error: DATE_MESSAGE })
+  .transform((value) => new Date(value))
+  .refine((date) => date.getUTCFullYear() >= 1 && date.getUTCFullYear() <= 9999, DATE_MESSAGE);
