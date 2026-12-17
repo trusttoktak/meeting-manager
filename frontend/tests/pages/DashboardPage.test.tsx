@@ -43,6 +43,7 @@ describe('dashboard (SPEC 4.2)', () => {
     await firstCard('Hiro – Backend Engineer');
     expect(screen.getByRole('heading', { name: 'Upcoming Meetings', level: 1 })).toBeInTheDocument();
     expect(headings().slice(1, 3)).toEqual(['Alice – Software Engineer', 'Bob – Backend Engineer']);
+    expect(screen.queryByText('Ended')).not.toBeInTheDocument();
     expect(headings()).toHaveLength(10);
   });
 
@@ -68,6 +69,12 @@ describe('dashboard (SPEC 4.2)', () => {
     expect(await screen.findByRole('heading', { name: 'Meeting History', level: 1 })).toBeInTheDocument();
     await waitFor(() => expect(headings().slice(0, 3)).toEqual(['Hiro – Backend Engineer', 'Alice – Software Engineer', 'Bob – Backend Engineer']));
     expect(screen.getAllByText('Cancelled').length).toBeGreaterThan(0);
+    const cards = screen.getAllByRole('listitem').filter((item) => item.querySelector('h2'));
+    expect(cards).toHaveLength(10);
+    for (const card of cards) {
+      const isCancelled = within(card).queryByText('Cancelled') !== null;
+      expect(within(card).queryAllByText('Ended')).toHaveLength(isCancelled ? 0 : 1);
+    }
     expect(currentPath()).toBe('/?view=history&mine=false');
   });
 

@@ -1,7 +1,7 @@
-import dayjs from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import type { Meeting, MeetingCreateInput, MeetingUpdateInput } from '../../api/types';
 import { atTime } from '../../lib/dates';
-import type { MeetingFormValues, Period } from './types';
+import type { MeetingFormValues, Period, WhenErrors } from './types';
 
 /** Between the fields of the booking form and the bodies of the API. */
 
@@ -54,6 +54,26 @@ export function hasChanges(values: MeetingFormValues, initial: MeetingFormValues
 /** The form has one day, so a meeting starts and ends on it. */
 export function toPeriod({ date, start, end }: MeetingFormValues): Period | null {
   return date && start && end ? { startAt: atTime(date, start), endAt: atTime(date, end) } : null;
+}
+
+/** What is wrong with the day and the times (R1, R2). The stored ones may stay, also when they are over. */
+export function whenErrors(values: MeetingFormValues, stored?: MeetingFormValues): WhenErrors {
+  const { date, start, end } = values;
+  const errors: WhenErrors = {};
+  const isOver = (time: Dayjs) => (date ? Date.parse(atTime(date, time)) <= Date.now() : false);
+
+  const isStoredDay = stored?.date && date?.isSame(stored.date, 'day');
+  if (!isStoredDay && date?.isBefore(dayjs(), 'day')) errors.date = 'Date must be today or later.';
+
+  if (start && !(stored && sameStart(values, stored)) && isOver(start)) errors.start = 'Start time must be in the future.';
+
+  if (end && !(stored && sameTimes(values, stored))) {
+    // The order is known before there is a day.
+    const day = date ?? dayjs();
+    if (start && atTime(day, end) <= atTime(day, start)) errors.end = 'End time must be after start time.';
+    else if (isOver(end)) errors.end = 'End time must be in the future.';
+  }
+  return errors;
 }
 
 /** Only for values that passed the checks of the form. */

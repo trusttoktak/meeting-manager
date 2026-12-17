@@ -40,6 +40,8 @@ describe('theme tokens', () => {
     const own = (color: string | undefined) => color ?? t.colorPrimary;
     const card = t.colorBgContainer;
     const canvas = t.colorBgLayout;
+    const floating = t.colorBgElevated;
+    const past = t.colorFillAlter;
     const pairs: Record<string, [string, string]> = {
       text: [t.colorText, t.colorBgContainer],
       textOnCanvas: [t.colorText, t.colorBgLayout],
@@ -65,13 +67,19 @@ describe('theme tokens', () => {
       menuHorizontalHover: [own(Menu?.horizontalItemHoverColor), card],
       pageCurrent: [own(Pagination?.itemActiveColor), card],
       pageCurrentHover: [own(Pagination?.itemActiveColorHover), card],
-      selectCheck: [own(Select?.colorPrimary), card],
-      dropdownSelected: [own(Dropdown?.colorPrimary), card],
-      datePickerHeaderHover: [own(DatePicker?.colorPrimary), card],
+      floatingText: [t.colorText, floating],
+      floatingSecondary: [t.colorTextSecondary, floating],
+      floatingLink: [t.colorLink, floating],
+      floatingError: [t.colorErrorText, floating],
+      pastText: [t.colorText, past],
+      pastSecondary: [t.colorTextSecondary, past],
+      selectCheck: [own(Select?.colorPrimary), floating],
+      dropdownSelected: [own(Dropdown?.colorPrimary), floating],
+      datePickerHeaderHover: [own(DatePicker?.colorPrimary), floating],
       datePickerSelectedDay: [DatePicker?.colorTextLightSolid ?? '#ffffff', own(DatePicker?.colorPrimary)],
       lockedInput: [Input?.colorTextDisabled ?? t.colorTextDisabled, Input?.colorBgContainerDisabled ?? t.colorBgContainerDisabled],
       lockedSelect: [Select?.colorTextDisabled ?? t.colorTextDisabled, Select?.colorBgContainerDisabled ?? t.colorBgContainerDisabled],
-      optionOutOfReach: [Select?.colorTextDisabled ?? t.colorTextDisabled, card],
+      optionOutOfReach: [Select?.colorTextDisabled ?? t.colorTextDisabled, floating],
       spinText: [own(Spin?.colorPrimary), card],
       radioText: [own(Radio?.colorPrimary), card],
       radioTextHover: [Radio?.colorPrimaryHover ?? t.colorPrimaryHover, card],
@@ -87,6 +95,12 @@ describe('theme tokens', () => {
     for (const [name, [text, background]] of Object.entries(pairs)) {
       expect(contrast(text, background), name).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it('lifts lists, calendars and dialogs off the cards in the dark', () => {
+    const { colorBgElevated, colorBgContainer, colorBorder, boxShadow, boxShadowSecondary } = tokensOf('dark');
+    expect(luminance(colorBgElevated)).toBeGreaterThan(luminance(colorBgContainer));
+    for (const shadow of [boxShadow, boxShadowSecondary]) expect(shadow.toLowerCase()).toContain(`0 0 0 1px ${colorBorder.toLowerCase()}`);
   });
 
   it('uses the link color of the design for the current tab, and its error color for form errors', () => {

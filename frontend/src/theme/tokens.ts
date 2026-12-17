@@ -26,6 +26,10 @@ export const palettes = {
     borderSubtle: '#E4E8EE',
     canvas: '#F5F7FA',
     surface: '#FFFFFF',
+    // Lists, calendars and dialogs, which float above the page
+    elevated: '#FFFFFF',
+    // Cards of the history
+    past: '#ECEFF3',
     neutralBg: '#F5F5F5',
     successBg: '#E9F6ED',
     successBorder: '#9BD1AD',
@@ -55,6 +59,9 @@ export const palettes = {
     borderSubtle: '#2A3440',
     canvas: '#0F141B',
     surface: '#18202A',
+    // One step lighter than a card, because a shadow hardly shows on a dark page
+    elevated: '#232D39',
+    past: '#262C33',
     neutralBg: '#2A323B',
     successBg: '#12301F',
     successBorder: '#2C6A46',
@@ -71,6 +78,8 @@ export function getThemeConfig(mode: ThemeMode, mobile: boolean): ThemeConfig {
   // antd also uses the primary color for text, where the dark one is unreadable.
   // Each component below that does so gets the link color instead. Check the others before using them.
   const accent = { colorPrimary: c.link, colorPrimaryHover: c.linkHover, colorPrimaryActive: c.linkHover };
+  // The first shadow draws a border, which antd has no setting for.
+  const floating = `0 0 0 1px ${c.border}, 0 10px 32px rgba(0, 0, 0, 0.7)`;
   // A locked field still holds something to read, such as the email of the chosen candidate.
   const locked = { colorTextDisabled: c.textSecondary, colorBgContainerDisabled: c.neutralBg };
 
@@ -100,7 +109,9 @@ export function getThemeConfig(mode: ThemeMode, mobile: boolean): ThemeConfig {
       colorBorderSecondary: c.borderSubtle,
       colorBgLayout: c.canvas,
       colorBgContainer: c.surface,
-      colorBgElevated: c.surface,
+      colorBgElevated: c.elevated,
+      colorFillAlter: c.past,
+      ...(mode === 'dark' && { boxShadow: floating, boxShadowSecondary: floating }),
       colorSuccessBg: c.successBg,
       colorSuccessBorder: c.successBorder,
       colorWarningBg: c.warningBg,

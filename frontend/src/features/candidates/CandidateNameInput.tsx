@@ -22,6 +22,8 @@ export function CandidateNameInput({ value = '', onChange, onPick, disabled, ...
   const isMobile = useIsMobile();
   const input = useRef<RefSelectProps>(null);
   const [isFocused, setIsFocused] = useState(false);
+  // Always set, because antd forgets a click when its own "open" only counts some of the time.
+  const [isOpen, setIsOpen] = useState(false);
   const q = useDebounced(value.trim());
   const { data, isError, isFetching, failureReason, refetch } = useCandidateSearch(q, isFocused);
   const waking = useWaking(isFetching, failureReason);
@@ -54,9 +56,13 @@ export function CandidateNameInput({ value = '', onChange, onPick, disabled, ...
         defaultActiveFirstOption={false}
         notFoundContent={waking ? WAKING_MESSAGE : null}
         onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
-        // The form can fill in a name too. That must not open the list.
-        open={isFocused ? undefined : false}
+        onBlur={() => {
+          setIsFocused(false);
+          // antd does not do this for a list that was still empty.
+          setIsOpen(false);
+        }}
+        open={isOpen}
+        onOpenChange={setIsOpen}
         onChange={onChange}
         // Comes after onChange, which reports the id of the one that was picked.
         onSelect={(_, { candidate }) => onPick(candidate)}

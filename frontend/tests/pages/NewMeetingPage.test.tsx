@@ -1,11 +1,11 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { MeetingCreateInput } from '../../src/api/types';
 import { db, ids, signInAs } from '../../src/mocks/db';
 import { logoutButton } from '../auth-steps';
-import { choice, errorOf, field, fillMeeting, fillNewCandidate, findOption, pick, setWhen, submitButton } from '../meeting-form-steps';
+import { choice, clickTime, descriptionOf, errorOf, field, fillMeeting, fillNewCandidate, findOption, findPopup, pick, setWhen, submitButton } from '../meeting-form-steps';
 import { renderApp, setupMockApi } from '../render-app';
 
 const server = setupMockApi();
@@ -98,6 +98,77 @@ describe('booking a meeting (SPEC 4.3)', () => {
     await waitFor(() => expect(errorOf(field('Start'))).toBe(''));
   });
 
+  // It is 10:00 AM on Dec 16, 2026.
+  it('R2: does not offer a day that is over', async () => {
+    await open();
+    await userEvent.click(field('Date'));
+    await userEvent.click((await findPopup()).getByTitle('2026-12-15'));
+    expect(field('Date')).toHaveValue('');
+    await userEvent.click((await findPopup()).getByTitle('2026-12-16'));
+    expect(field('Date')).toHaveValue('Dec 16, 2026');
+  });
+
+  it('R2: does not offer a time of today that is over', async () => {
+    await open();
+    await setWhen({ Date: 'Dec 16, 2026' });
+    await userEvent.click(field('Start'));
+    await clickTime('09');
+    expect(field('Start')).toHaveValue('');
+    await clickTime('11');
+    await clickTime('30', 'minute');
+    await userEvent.keyboard('{Enter}');
+    expect(field('Start')).toHaveValue('11:30 AM');
+  });
+
+  it('offers every time of a later day', async () => {
+    await open();
+    await setWhen({ Date: 'Dec 17, 2026' });
+    await userEvent.click(field('Start'));
+    await clickTime('09');
+    await userEvent.keyboard('{Enter}');
+    expect(field('Start')).toHaveValue('9:00 AM');
+  });
+
+  it('R1: offers only an end after the start', async () => {
+    await open();
+    await setWhen({ Date: 'Dec 20, 2026', Start: '10:30 AM' });
+    await userEvent.click(field('End'));
+    await clickTime('09');
+    expect(field('End')).toHaveValue('');
+    await clickTime('10');
+    await clickTime('30', 'minute');
+    await userEvent.keyboard('{Enter}');
+    expect(field('End')).toHaveValue('10:31 AM');
+  });
+
+  it('R2: says at the field that a typed day or time is over, and keeps what was typed', async () => {
+    await open();
+    await setWhen({ Date: 'Dec 15, 2026', Start: '10:00 AM', End: '11:00 AM' });
+    await userEvent.click(field('Title'));
+    expect(field('Date')).toHaveValue('Dec 15, 2026');
+    await waitFor(() => expect(errorOf(field('Date'))).toBe('Date must be today or later.'));
+    await setWhen({ Date: 'Dec 16, 2026', End: '9:00 AM' });
+    await userEvent.click(field('Title'));
+    expect(field('End')).toHaveValue('9:00 AM');
+    await waitFor(() => expect(errorOf(field('End'))).toBe('End time must be after start time.'));
+    expect(errorOf(field('Date'))).toBe('');
+  });
+
+  it('R2: says when saving that the start has passed in the meantime', async () => {
+    const bodies = recordBookings();
+    await open();
+    await fillNewCandidate();
+    await fillMeeting();
+    await setWhen({ Date: 'Dec 16, 2026', Start: '10:05 AM' });
+    await userEvent.click(field('Title'));
+    expect(errorOf(field('Start'))).toBe('');
+    vi.setSystemTime(new Date('2026-12-16T03:06:00.000Z'));
+    await userEvent.click(submitButton());
+    await waitFor(() => expect(errorOf(field('Start'))).toBe('Start time must be in the future.'));
+    expect(field('Start')).toHaveValue('10:05 AM');
+    expect(bodies).toEqual([]);
+  });
+
   it('takes a typed time with Enter, without booking yet', async () => {
     const bodies = recordBookings();
     await open();
@@ -124,6 +195,55 @@ describe('booking a meeting (SPEC 4.3)', () => {
 });
 
 describe('the candidate of a booking (SPEC 4.3)', () => {
+  it('says under the name what can be done there', async () => {
+    await open();
+    expect(descriptionOf(choice('Candidate Name'))).toBe('Pick someone from the list, or type a new name to add them.');
+    expect(screen.getByText('Pick someone from the list, or type a new name to add them.')).toBeVisible();
+  });
+
+  it('opens the list with one click, every time, and keeps it open', async () => {
+    await open();
+    for (const visit of ['first', 'second', 'third']) {
+      await userEvent.click(choice('Candidate Name'));
+      await waitFor(() => expect(choice('Candidate Name'), visit).toHaveAttribute('aria-expanded', 'true'));
+      expect(await findOption(ALICE)).toBeInTheDocument();
+      await userEvent.click(choice('Candidate Name'));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(choice('Candidate Name'), visit).toHaveAttribute('aria-expanded', 'true');
+      await userEvent.click(field('Title'));
+      await waitFor(() => expect(choice('Candidate Name'), visit).toHaveAttribute('aria-expanded', 'false'));
+    }
+  });
+
+  it('does not open the list when the names arrive after the user has moved on', async () => {
+    await open();
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    let asked = false;
+    server.use(
+      http.get('/api/candidates', async () => {
+        asked = true;
+        await held;
+      }),
+    );
+    await userEvent.click(choice('Candidate Name'));
+    await waitFor(() => expect(asked).toBe(true));
+    await userEvent.click(field('Title'));
+    answer();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(choice('Candidate Name')).toHaveAttribute('aria-expanded', 'false');
+    expect(field('Title')).toHaveFocus();
+  });
+
+  it('closes the list once somebody is picked, and can open it again', async () => {
+    await open();
+    await userEvent.click(choice('Candidate Name'));
+    await userEvent.click(await findOption(ALICE));
+    await waitFor(() => expect(choice('Candidate Name')).toHaveAttribute('aria-expanded', 'false'));
+    await userEvent.click(choice('Candidate Name'));
+    await waitFor(() => expect(choice('Candidate Name')).toHaveAttribute('aria-expanded', 'true'));
+  });
+
   it.each(['ali', 'alice@exam'])('finds an existing candidate by "%s" and locks the rest', async (text) => {
     const bodies = recordBookings();
     await open();

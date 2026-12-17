@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { MeetingUpdateInput } from '../../src/api/types';
 import { db, ids, signInAs } from '../../src/mocks/db';
 import type { MeetingRow } from '../../src/mocks/types';
-import { choice, errorOf, field, findOption, pick, setWhen, submitButton } from '../meeting-form-steps';
+import { choice, clickTime, descriptionOf, errorOf, field, findOption, findPopup, pick, setWhen, submitButton } from '../meeting-form-steps';
 import { renderApp, setupMockApi } from '../render-app';
 
 const server = setupMockApi();
@@ -86,6 +86,46 @@ describe('editing a meeting (SPEC 4.3)', () => {
     await userEvent.click(submitButton());
     expect(await screen.findByText('Changes saved')).toBeInTheDocument();
     expect(bodies).toEqual([{ title: 'Round 1 – Coding test' }]);
+  });
+
+  it('R2: does not mark the stored times of a meeting in the past as wrong', async () => {
+    await open(row(isPast));
+    await userEvent.type(field('Title'), ' test');
+    for (const name of ['Date', 'Start', 'End']) {
+      expect(field(name)).not.toHaveAttribute('aria-invalid', 'true');
+      expect(errorOf(field(name))).toBe('');
+    }
+  });
+
+  it('R2: can put back the stored day and start of a meeting in the past, but no other day or time that is over', async () => {
+    await open(row(isPast));
+    expect(field('Date')).toHaveValue('Dec 14, 2026');
+    await userEvent.click(field('Date'));
+    await userEvent.click((await findPopup()).getByTitle('2026-12-15'));
+    expect(field('Date')).toHaveValue('Dec 14, 2026');
+    await userEvent.click((await findPopup()).getByTitle('2026-12-18'));
+    expect(field('Date')).toHaveValue('Dec 18, 2026');
+    await userEvent.click(field('Date'));
+    await userEvent.click((await findPopup()).getByTitle('2026-12-14'));
+    expect(field('Date')).toHaveValue('Dec 14, 2026');
+    await userEvent.click(field('Start'));
+    await clickTime('04');
+    await userEvent.keyboard('{Escape}');
+    expect(field('Start')).toHaveValue('2:00 PM');
+    expect(submitButton()).toBeDisabled();
+  });
+
+  it('R2: does not take a new end that is over, for a running meeting', async () => {
+    await open(row((meeting) => meeting.title === 'Round 2 – API design'));
+    await setWhen({ End: '9:55 AM' });
+    await userEvent.click(field('Title'));
+    expect(field('End')).toHaveValue('9:55 AM');
+    await waitFor(() => expect(errorOf(field('End'))).toBe('End time must be in the future.'));
+  });
+
+  it('has no hint about picking somebody, because the candidate cannot be changed', async () => {
+    await open();
+    expect(descriptionOf(choice('Candidate Name'))).toBe('');
   });
 
   it('R2: checks a start that is changed', async () => {

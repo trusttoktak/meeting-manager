@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 
@@ -18,6 +18,24 @@ export const findOption = async (text: string | RegExp) => {
 export async function pick(name: string, option: string | RegExp) {
   await userEvent.click(choice(name));
   await userEvent.click(await findOption(option));
+}
+
+/** The calendar or the list of times that is open */
+export const findPopup = () =>
+  waitFor(() => {
+    // The one before may still be closing.
+    const open = [...document.querySelectorAll<HTMLElement>('.ant-picker-dropdown:not(.ant-picker-dropdown-hidden, [class*="-leave"])')];
+    const [only] = open;
+    if (!only || open.length > 1) throw new Error(`${open.length} are open`);
+    return within(only);
+  });
+
+/** Clicks an hour, a minute or AM/PM in the open list of times. Hours and minutes are the first and second "05". */
+export async function clickTime(text: string, column: 'hour' | 'minute' | 'half' = 'hour') {
+  const cells = (await findPopup()).getAllByText(text);
+  const cell = column === 'minute' ? cells.at(-1) : cells[0];
+  if (!cell) throw new Error('No such time');
+  await userEvent.click(cell);
 }
 
 /** Types into the date and time fields, as with a keyboard. */
@@ -43,10 +61,15 @@ export async function fillMeeting() {
   await pick('Meeting Type', 'Onsite');
 }
 
-/** The message under a field, as a screen reader reads it with the field */
+/** What a screen reader reads with a field: its hint, its error or both */
+export const descriptionOf = (input: HTMLElement) => textOf((input.getAttribute('aria-describedby') ?? '').split(' '));
+
+/** Only the error. antd gives it an id that ends with "_help", and the hint one that ends with "_extra". */
 export const errorOf = (input: HTMLElement) =>
-  (input.getAttribute('aria-describedby') ?? '')
-    .split(' ')
+  textOf((input.getAttribute('aria-describedby') ?? '').split(' ').filter((id) => id.endsWith('_help')));
+
+const textOf = (ids: string[]) =>
+  ids
     .map((id) => document.getElementById(id)?.textContent ?? '')
     .join(' ')
     .trim();

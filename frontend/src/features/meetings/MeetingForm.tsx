@@ -1,19 +1,19 @@
-import { Alert, Button, Card, Col, DatePicker, Flex, Form, Input, Row, Select, theme, TimePicker, Typography } from 'antd';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { Alert, Button, Card, Col, Flex, Form, Input, Row, Select, theme, Typography } from 'antd';
+import { useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { ApiError, errorMessage, WAKING_MESSAGE } from '../../api/errors';
 import type { Candidate, Meeting } from '../../api/types';
 import { LeaveGuard } from '../../components/LeaveGuard';
 import { useWaking } from '../../components/useWaking';
-import { DAY, TIME, timezoneNote } from '../../lib/dates';
 import { useIsMobile } from '../../theme/useMediaQuery';
 import { CandidateNameInput } from '../candidates/CandidateNameInput';
 import { outcomeLabels, positionLabels, positionOptions } from '../candidates/labels';
-import { blankValues, hasChanges, sameStart, sameTimes, toCreateInput, toPeriod, toUpdateInput, valuesOf } from './form';
+import { blankValues, hasChanges, sameTimes, toCreateInput, toPeriod, toUpdateInput, valuesOf } from './form';
 import { InterviewersField } from './InterviewersField';
 import { statusLabels, typeLabels } from './labels';
 import { useSaveMeeting } from './queries';
 import type { EditableStatus, MeetingFormValues } from './types';
+import { WhenFields } from './WhenFields';
 
 interface MeetingFormProps {
   /** Chosen before the form opens */
@@ -43,11 +43,6 @@ const ofCandidate = ({ name, email, position }: Candidate) => ({ name, email, po
 
 /** In the middle, because the header stays on top of the page on a phone. */
 const intoView = { block: 'center', focus: true } as const;
-
-/** Enter opens a date or time field, or takes what was typed. It must not send the form as well. */
-const keepEnter = (event: KeyboardEvent) => {
-  if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
-};
 
 /** The errors to show at fields. Null when the error is not about fields that the form has. */
 function fieldErrors(error: Error) {
@@ -144,23 +139,6 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
   // "default" is the first page of this tab, with nothing of the app behind it.
   const goBack = () => void (location.key === 'default' ? navigate(person ? `/candidates/${person.id}` : '/') : navigate(-1));
 
-  const checkStart = () => {
-    const current = form.getFieldsValue();
-    const startAt = toPeriod({ ...current, end: current.start })?.startAt;
-    const isStored = meeting && sameStart(current, initial);
-    return startAt && !isStored && Date.parse(startAt) <= Date.now()
-      ? Promise.reject(new Error('Start time must be in the future.'))
-      : Promise.resolve();
-  };
-  const checkEnd = () => {
-    const current = form.getFieldsValue();
-    const entered = toPeriod(current);
-    const isStored = meeting && sameTimes(current, initial);
-    return entered && !isStored && entered.endAt <= entered.startAt
-      ? Promise.reject(new Error('End time must be after start time.'))
-      : Promise.resolve();
-  };
-
   const buttons = [
     <Button key="back" block={isMobile} onClick={goBack}>
       Back
@@ -193,6 +171,7 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
             <Form.Item
               name="name"
               label="Candidate Name"
+              extra={!meeting && 'Pick someone from the list, or type a new name to add them.'}
               rules={[
                 { required: true, whitespace: true, message: 'Enter a name' },
                 { max: 100, message: 'Use at most 100 characters.' },
@@ -242,37 +221,7 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
           </Col>
         </Row>
 
-        <Typography.Text type="secondary" style={{ display: 'block', marginBottom: token.marginXS }}>
-          {timezoneNote()}
-        </Typography.Text>
-        <Row gutter={isMobile ? 12 : 20} onKeyDown={keepEnter}>
-          <Col xs={24} md={8}>
-            <Form.Item name="date" label="Date" rules={[{ required: true, message: 'Select a date' }]}>
-              <DatePicker format={DAY} needConfirm={false} allowClear={false} style={{ width: '100%' }} />
-            </Form.Item>
-          </Col>
-          <Col xs={12} md={8}>
-            <Form.Item
-              name="start"
-              label="Start"
-              dependencies={['date']}
-              rules={[{ required: true, message: 'Select a start time' }, { validator: checkStart }]}
-            >
-              <TimePicker format={TIME} needConfirm={false} allowClear={false} style={{ width: '100%' }} />
-            </Form.Item>
-          </Col>
-          <Col xs={12} md={8}>
-            <Form.Item
-              name="end"
-              label="End"
-              dependencies={['date', 'start']}
-              rules={[{ required: true, message: 'Select an end time' }, { validator: checkEnd }]}
-              validateStatus={isTimeTaken ? 'error' : undefined}
-            >
-              <TimePicker format={TIME} needConfirm={false} allowClear={false} aria-invalid={isTimeTaken || undefined} style={{ width: '100%' }} />
-            </Form.Item>
-          </Col>
-        </Row>
+        <WhenFields values={values} stored={meeting && initial} isTaken={isTimeTaken} />
 
         <Row gutter={20}>
           <Col xs={24} md={12}>

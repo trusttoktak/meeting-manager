@@ -30,6 +30,9 @@ export interface MeetingFormValues {
   notes: string;
 }
 
+/** What is wrong with the day and the times, by field */
+export type WhenErrors = Partial<Record<'date' | 'start' | 'end', string>>;
+
 export type EditableStatus = Exclude<Meeting['status'], 'CANCELLED'>;
 
 /** As the API has it: both in UTC */

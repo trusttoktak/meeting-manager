@@ -23,8 +23,8 @@ const meeting: Meeting = {
   updatedAt: '2026-12-16T02:00:00.000Z',
 };
 
-const show = (changes: Partial<Meeting> = {}) =>
-  render(<MemoryRouter><ThemeProvider><MeetingCard meeting={{ ...meeting, ...changes }} /></ThemeProvider></MemoryRouter>);
+const show = (changes: Partial<Meeting> = {}, isHistory = false) =>
+  render(<MemoryRouter><ThemeProvider><MeetingCard meeting={{ ...meeting, ...changes }} isHistory={isHistory} /></ThemeProvider></MemoryRouter>);
 
 describe('meeting card (SPEC 4.2)', () => {
   beforeEach(() => { stubDevice(); });
@@ -61,6 +61,26 @@ describe('meeting card (SPEC 4.2)', () => {
   ] as const)('names the status %s', (status, text) => {
     show({ status });
     expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['CONFIRMED', 'Confirmed'],
+    ['PENDING', 'Pending'],
+  ] as const)('says in the history that it has ended, next to the status %s', (status, text) => {
+    show({ status }, true);
+    expect(screen.getByText('Ended')).toBeInTheDocument();
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('only says that it was cancelled, for a cancelled one in the history', () => {
+    show({ status: 'CANCELLED' }, true);
+    expect(screen.getByText('Cancelled')).toBeInTheDocument();
+    expect(screen.queryByText('Ended')).not.toBeInTheDocument();
+  });
+
+  it('does not say "Ended" outside the history', () => {
+    show();
+    expect(screen.queryByText('Ended')).not.toBeInTheDocument();
   });
 
   it.each([

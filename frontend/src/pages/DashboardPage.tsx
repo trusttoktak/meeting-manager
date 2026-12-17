@@ -76,7 +76,7 @@ function Dashboard() {
       >
         {data.data.map((meeting) => (
           <li key={meeting.id}>
-            <MeetingCard meeting={meeting} />
+            <MeetingCard meeting={meeting} isHistory={filters.view === 'history'} />
           </li>
         ))}
       </Flex>
