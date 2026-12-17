@@ -1,0 +1,148 @@
+import { MenuOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Divider, Drawer, Flex, theme, Typography } from 'antd';
+import { useState } from 'react';
+import { Link, useLocation } from 'react-router';
+import { errorMessage, WAKING_MESSAGE } from '../api/errors';
+import { UnconfirmedLogoutError, useLogout } from '../features/auth/session';
+import { useAuth } from '../features/auth/useAuth';
+import { useIsMobile } from '../theme/useMediaQuery';
+import { Logo } from './Logo';
+import { PageContainer } from './PageContainer';
+import { ThemeToggle } from './ThemeToggle';
+import { useWaking } from './useWaking';
+
+export function AppHeader() {
+  const { token } = theme.useToken();
+  const { user } = useAuth();
+  const isMobile = useIsMobile();
+  const logout = useLogout();
+  const waking = useWaking(logout.isPending);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const height = isMobile ? 60 : 64;
+  // Candidates and the booking form are part of Meetings, as in the design.
+  const isCurrent = /^\/($|meetings\/|candidates\/)/.test(useLocation().pathname);
+
+  const meetingsLink = (
+    <Link
+      to="/"
+      aria-current={isCurrent ? 'page' : undefined}
+      onClick={() => setMenuOpen(false)}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        height: isMobile ? token.controlHeight : height,
+        boxShadow: isCurrent && !isMobile ? `inset 0 -3px ${token.colorLink}` : undefined,
+        color: isCurrent ? token.colorLink : token.colorTextSecondary,
+        fontWeight: isCurrent ? token.fontWeightStrong : 500,
+      }}
+    >
+      Meetings
+    </Link>
+  );
+  const logoutButton = (
+    <Button
+      size={isMobile ? 'middle' : 'small'}
+      block={isMobile}
+      loading={logout.isPending}
+      onClick={() => logout.mutate()}
+    >
+      Logout
+    </Button>
+  );
+  const unconfirmed = logout.error instanceof UnconfirmedLogoutError;
+  // Stays until the next try, because leaving a shared computer while logged in matters.
+  const inMenu = isMobile && menuOpen;
+  const alertStyle = { marginBottom: inMenu ? 0 : token.marginSM };
+  const logoutStatus = (
+    <>
+      {waking && <Alert showIcon type="info" title={WAKING_MESSAGE} style={alertStyle} />}
+      {logout.error && (
+        <Alert
+          showIcon
+          type="warning"
+          title={unconfirmed ? 'You may still be logged in' : 'You are still logged in'}
+          description={errorMessage(unconfirmed ? logout.error.cause : logout.error)}
+          style={alertStyle}
+        />
+      )}
+    </>
+  );
+
+  return (
+    <header
+      style={{
+        background: token.colorBgContainer,
+        borderBottom: `1px solid ${token.colorBorderSecondary}`,
+        // The menu opens right under the header, so on mobile the header stays in view.
+        ...(isMobile && { position: 'sticky', top: 0, zIndex: 10 }),
+      }}
+    >
+      <PageContainer style={{ display: 'flex', alignItems: 'center', gap: isMobile ? token.marginXXS : token.margin, height, paddingBlock: 0 }}>
+        <Flex align="center" gap={10} style={{ minWidth: 0 }}>
+          <Logo />
+          <Typography.Text strong ellipsis style={{ fontSize: 16 }}>
+            Candidate Meeting Scheduler
+          </Typography.Text>
+        </Flex>
+
+        {isMobile ? (
+          <Button
+            type="text"
+            icon={<MenuOutlined />}
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(!menuOpen)}
+            style={{ marginLeft: 'auto' }}
+          />
+        ) : (
+          <>
+            <nav aria-label="Main" style={{ marginLeft: token.margin }}>
+              {meetingsLink}
+            </nav>
+            <Flex align="center" gap="small" style={{ marginLeft: 'auto', minWidth: 0 }}>
+              <ThemeToggle />
+              <Typography.Text ellipsis style={{ maxWidth: 200 }}>
+                {user.name}
+              </Typography.Text>
+              {logoutButton}
+            </Flex>
+          </>
+        )}
+      </PageContainer>
+      {!inMenu && <PageContainer style={{ paddingBlock: 0 }}>{logoutStatus}</PageContainer>}
+
+      <Drawer
+        open={inMenu}
+        onClose={() => setMenuOpen(false)}
+        placement="top"
+        size="auto"
+        closable={false}
+        aria-label="Menu"
+        // Opens under the header, which keeps the button that closes it in view
+        rootStyle={{ top: height + 1 }}
+        styles={{
+          // Scrolls inside when the screen is lower than the menu, such as a phone on its side
+          section: { maxHeight: `calc(100dvh - ${height + 1}px)`, background: token.colorBgLayout },
+          body: { padding: token.padding },
+        }}
+      >
+        <Card size="small">
+          <Typography.Text strong style={{ display: 'block', overflowWrap: 'anywhere' }}>
+            {user.name}
+          </Typography.Text>
+          <Typography.Text type="secondary" style={{ overflowWrap: 'anywhere' }}>
+            {user.email}
+          </Typography.Text>
+          <Divider size="small" />
+          <nav aria-label="Main">{meetingsLink}</nav>
+          <Divider size="small" />
+          <ThemeToggle withText />
+          <Flex vertical gap="small" style={{ marginTop: token.marginXS }}>
+            {logoutStatus}
+            {logoutButton}
+          </Flex>
+        </Card>
+      </Drawer>
+    </header>
+  );
+}
