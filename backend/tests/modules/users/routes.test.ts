@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { User } from '../../../src/generated/prisma/client.js';
@@ -11,13 +12,15 @@ const app = createTestApp(db);
 
 let recruiter: User;
 let dan: User;
+let nok: User;
+let old: User;
 
 beforeEach(async () => {
   await resetDatabase(db);
   recruiter = await createUser(db, 'Rin', { role: 'RECRUITER', email: 'rin@example.com' });
   dan = await createUser(db, 'Dan', { email: 'dan@example.com' });
-  await createUser(db, 'Nok', { status: 'PENDING' });
-  await createUser(db, 'Old', { status: 'DISABLED' });
+  nok = await createUser(db, 'Nok', { status: 'PENDING' });
+  old = await createUser(db, 'Old', { status: 'DISABLED' });
 });
 afterAll(() => db.$disconnect());
 
@@ -81,5 +84,144 @@ describe('GET /api/interviewers', () => {
     const response = await get(query);
     expect(response.status).toBe(400);
     expect(fieldsOf(response)).toEqual(fields);
+  });
+});
+
+const toResponse = ({ id, name, email, role, status, createdAt }: User) => ({
+  id,
+  name,
+  email,
+  role,
+  status,
+  createdAt: createdAt.toISOString(),
+});
+
+describe('GET /api/users', () => {
+  const list = (user: User) => request(app).get('/api/users').set('Cookie', cookieFor(user));
+
+  it('answers 401 without a session and R7: 403 to an interviewer', async () => {
+    await request(app).get('/api/users').expect(401);
+    expect(errorOf(await list(dan).expect(403)).code).toBe('FORBIDDEN');
+  });
+
+  it('lists accounts of every status, oldest first, with nothing but the documented fields', async () => {
+    const oldestFirst = await Promise.all(
+      [old, nok, recruiter, dan].map(({ id }, index) =>
+        db.user.update({ where: { id }, data: { createdAt: new Date(Date.UTC(2020, 0, 1 + index)) } }),
+      ),
+    );
+    const response = await list(recruiter);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ data: oldestFirst.map(toResponse) });
+  });
+
+  it('orders accounts of the same moment by id', async () => {
+    await db.user.updateMany({ data: { createdAt: new Date('2020-01-01T00:00:00Z') } });
+    const { data } = (await list(recruiter).expect(200)).body as { data: { id: string }[] };
+    expect(data.map(({ id }) => id)).toEqual([recruiter, dan, nok, old].map(({ id }) => id).sort());
+  });
+});
+
+describe('PATCH /api/users/:id', () => {
+  const patch = (id: string, body: object, user = recruiter) =>
+    request(app).patch(`/api/users/${id}`).set('Cookie', cookieFor(user)).send(body);
+  const statusOf = async ({ id }: User) => (await db.user.findUniqueOrThrow({ where: { id } })).status;
+
+  it('approves a request, after which the person can use the app', async () => {
+    const session = () => request(app).get('/api/auth/me').set('Cookie', cookieFor(nok));
+    await session().expect(401);
+
+    const response = await patch(nok.id, { status: 'ACTIVE' });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ...toResponse(nok), status: 'ACTIVE' });
+    await session().expect(200);
+  });
+
+  it.each(['PENDING', 'ACTIVE'] as const)('rejects or disables a %s account and enables it again', async (status) => {
+    const user = await createUser(db, 'Ploy', { status });
+    expect((await patch(user.id, { status: 'DISABLED' }).expect(200)).body).toMatchObject({ status: 'DISABLED' });
+    expect(await statusOf(user)).toBe('DISABLED');
+    expect((await patch(user.id, { status: 'ACTIVE' }).expect(200)).body).toMatchObject({ status: 'ACTIVE' });
+    expect(await statusOf(user)).toBe('ACTIVE');
+  });
+
+  it('R10: a disabled account loses access on its next request', async () => {
+    const meetings = () => request(app).get('/api/meetings').set('Cookie', cookieFor(dan));
+    await meetings().expect(200);
+    await patch(dan.id, { status: 'DISABLED' }).expect(200);
+    await meetings().expect(401);
+  });
+
+  it('R7: a new role takes effect on the next request, in both directions', async () => {
+    const users = () => request(app).get('/api/users').set('Cookie', cookieFor(dan));
+    expect((await patch(dan.id, { role: 'RECRUITER' }).expect(200)).body).toEqual({
+      ...toResponse(dan),
+      role: 'RECRUITER',
+    });
+    await users().expect(200);
+    await patch(dan.id, { role: 'INTERVIEWER' }).expect(200);
+    await users().expect(403);
+  });
+
+  it('changes the role and the status together, and nobody else', async () => {
+    const response = await patch(nok.id, { role: 'RECRUITER', status: 'ACTIVE' });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ...toResponse(nok), role: 'RECRUITER', status: 'ACTIVE' });
+    expect(await db.user.findMany({ where: { id: { not: nok.id } }, orderBy: { name: 'asc' } })).toEqual([
+      dan,
+      old,
+      recruiter,
+    ]);
+  });
+
+  it.each([
+    ['the role', { role: 'INTERVIEWER' }],
+    ['the status', { status: 'DISABLED' }],
+    ['both', { role: 'INTERVIEWER', status: 'DISABLED' }],
+  ])('R11: nobody can change %s of their own account', async (_case, body) => {
+    // The same id in upper case is still the same account.
+    for (const id of [recruiter.id, recruiter.id.toUpperCase()]) {
+      const response = await patch(id, body);
+      expect(response.status).toBe(409);
+      expect(errorOf(response).code).toBe('CANNOT_CHANGE_SELF');
+    }
+    expect(await db.user.findUnique({ where: { id: recruiter.id } })).toEqual(recruiter);
+  });
+
+  it('answers 401 without a session and R7: 403 to an interviewer, even for an unknown id', async () => {
+    await request(app).patch(`/api/users/${nok.id}`).send({ status: 'ACTIVE' }).expect(401);
+    for (const id of [nok.id, randomUUID()]) {
+      expect(errorOf(await patch(id, {}, dan).expect(403)).code).toBe('FORBIDDEN');
+    }
+    expect(await statusOf(nok)).toBe('PENDING');
+  });
+
+  it('answers 404 to an unknown or malformed id, even with a broken body', async () => {
+    for (const id of [randomUUID(), 'nope']) {
+      expect(errorOf(await patch(id, { status: 'ACTIVE' }).expect(404)).code).toBe('NOT_FOUND');
+      await patch(id, {}).expect(404);
+      await request(app)
+        .patch(`/api/users/${id}`)
+        .set('Cookie', cookieFor(recruiter))
+        .type('json')
+        .send('{')
+        .expect(404);
+    }
+  });
+
+  it.each<[string, object, string[]]>([
+    ['nothing to change', {}, ['']],
+    ['an unknown role', { role: 'ADMIN' }, ['role']],
+    ['a return to PENDING', { status: 'PENDING' }, ['status']],
+    ['null', { role: null }, ['role']],
+    ['another field', { status: 'ACTIVE', email: 'new@example.com' }, ['email']],
+    ['a password', { passwordHash: 'x' }, ['passwordHash']],
+  ])('answers 400 to %s, before R11', async (_case, body, fields) => {
+    for (const { id } of [nok, recruiter]) {
+      const response = await patch(id, body);
+      expect(response.status).toBe(400);
+      expect(fieldsOf(response)).toEqual(fields);
+    }
+    expect(await statusOf(nok)).toBe('PENDING');
   });
 });

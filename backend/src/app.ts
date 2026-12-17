@@ -8,7 +8,7 @@ import { errorHandler } from './middleware/error-handler.js';
 import { authRoutes, publicAuthRoutes } from './modules/auth/routes.js';
 import { candidateRoutes } from './modules/candidates/routes.js';
 import { meetingRoutes } from './modules/meetings/routes.js';
-import { interviewerRoutes } from './modules/users/routes.js';
+import { interviewerRoutes, userRoutes } from './modules/users/routes.js';
 
 export type AppConfig = Pick<Env, 'JWT_SECRET' | 'COOKIE_SECURE' | 'TRUST_PROXY'>;
 
@@ -35,6 +35,7 @@ export function createApp(db: PrismaClient, config: AppConfig): Express {
   api.use('/meetings', meetingRoutes(db));
   api.use('/candidates', candidateRoutes(db));
   api.use('/interviewers', interviewerRoutes(db));
+  api.use('/users', userRoutes(db));
 
   app.use('/api', api);
   app.use(() => {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { dateTimeField, idField } from '../../lib/fields.js';
+import { Role } from '../../generated/prisma/client.js';
+import { changesSchema, dateTimeField, idField } from '../../lib/fields.js';
 
 export const listInterviewersSchema = z
   .object({
@@ -16,3 +17,11 @@ export const listInterviewersSchema = z
   });
 
 export type ListInterviewersQuery = z.infer<typeof listInterviewersSchema>;
+
+/** An account never goes back to `PENDING`. */
+export const updateUserSchema = changesSchema({
+  role: z.enum(Role, 'Choose a role.'),
+  status: z.enum(['ACTIVE', 'DISABLED'], 'Choose ACTIVE or DISABLED.'),
+});
+
+export type UpdateUserInput = z.infer<typeof updateUserSchema>;
