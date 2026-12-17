@@ -1,6 +1,6 @@
 import { Alert, Button, Card, Col, Flex, Form, Input, Row, Select, theme, Typography } from 'antd';
 import { useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Navigate, NavigationType, useLocation, useNavigate } from 'react-router';
 import { ApiError, errorMessage, WAKING_MESSAGE } from '../../api/errors';
 import type { Candidate, Meeting } from '../../api/types';
 import { LeaveGuard } from '../../components/LeaveGuard';
@@ -8,7 +8,7 @@ import { useWaking } from '../../components/useWaking';
 import { useIsMobile } from '../../theme/useMediaQuery';
 import { CandidateNameInput } from '../candidates/CandidateNameInput';
 import { outcomeLabels, positionLabels, positionOptions } from '../candidates/labels';
-import { blankValues, hasChanges, sameTimes, toCreateInput, toPeriod, toUpdateInput, valuesOf } from './form';
+import { blankValues, hasChanges, hasMeetingChanges, sameTimes, toCreateInput, toPeriod, toUpdateInput, valuesOf } from './form';
 import { InterviewersField } from './InterviewersField';
 import { statusLabels, typeLabels } from './labels';
 import { useSaveMeeting } from './queries';
@@ -40,6 +40,12 @@ const typeOptions = Object.entries(typeLabels).map(([value, label]) => ({ value:
 const statusOptions = (['PENDING', 'CONFIRMED'] satisfies EditableStatus[]).map((value) => ({ value, label: statusLabels[value] }));
 
 const ofCandidate = ({ name, email, position }: Candidate) => ({ name, email, position });
+
+/** Booking the next round of someone who is closed sends the user to their page, with the reason (SPEC 4.3). */
+const nextRoundOf = (id: string) => `/meetings/new?candidateId=${id}`;
+/** Marks that way from the list or the email, so that Back to such a form still asks */
+const TO_CLOSED = { toClosedCandidate: true };
+const isToClosed = (state: unknown) => typeof state === 'object' && state !== null && 'toClosedCandidate' in state;
 
 /** In the middle, because the header stays on top of the page on a phone. */
 const intoView = { block: 'center', focus: true } as const;
@@ -87,6 +93,9 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
     if (owner) save.reset();
     form.setFieldsValue(ofCandidate(chosen));
   };
+
+  /** Someone who is closed: the way to reopen them is on their page. */
+  const showCandidate = (found: Candidate) => void navigate(nextRoundOf(found.id), { state: TO_CLOSED });
 
   const takeOwner = (found: Candidate) => {
     pick(found);
@@ -150,7 +159,11 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
 
   return (
     <Card styles={{ body: { padding: isMobile ? token.padding : 20 } }}>
-      <LeaveGuard when={isDirty} />
+      {/* What was entered about the candidate was about someone who exists already. */}
+      <LeaveGuard
+        when={isDirty}
+        isFreeTo={({ nextLocation, historyAction }) => historyAction === NavigationType.Push && isToClosed(nextLocation.state) && !hasMeetingChanges(values, initial)}
+      />
       <Form
         form={form}
         layout="vertical"
@@ -177,7 +190,7 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
                 { max: 100, message: 'Use at most 100 characters.' },
               ]}
             >
-              <CandidateNameInput disabled={meeting !== undefined} onPick={pick} />
+              <CandidateNameInput disabled={meeting !== undefined} onPick={pick} onPickClosed={showCandidate} />
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
@@ -197,9 +210,13 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
                       This email belongs to {owner.name} ({positionLabels[owner.position]}).
                       {owner.outcome !== 'IN_PROGRESS' && ` Outcome: ${outcomeLabels[owner.outcome]}.`}
                     </span>
-                    {owner.outcome === 'IN_PROGRESS' && (
+                    {owner.outcome === 'IN_PROGRESS' ? (
                       <Button size={isMobile ? undefined : 'small'} onClick={() => takeOwner(owner)}>
                         Use this candidate
+                      </Button>
+                    ) : (
+                      <Button size={isMobile ? undefined : 'small'} onClick={() => showCandidate(owner)}>
+                        View candidate
                       </Button>
                     )}
                   </Flex>

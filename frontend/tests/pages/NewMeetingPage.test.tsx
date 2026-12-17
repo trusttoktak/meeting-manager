@@ -261,14 +261,77 @@ describe('the candidate of a booking (SPEC 4.3)', () => {
   });
 
   it.each([
-    ['Ivy', 'Ivy · ivy@example.com · Software Engineer · Passed'],
-    ['Jon', 'Jon · jon@example.com · Frontend Engineer · Rejected'],
-  ])('shows the outcome of %s, who cannot be chosen', async (name, option) => {
-    await open();
+    ['Ivy', 'Ivy · ivy@example.com · Software Engineer · Passed · Reopen to schedule', 'Passed'],
+    ['Jon', 'Jon · jon@example.com · Frontend Engineer · Rejected · Reopen to schedule', 'Rejected'],
+  ])('R12: opens the page of %s, who is closed, instead of choosing them', async (name, option, outcome) => {
+    const { currentPath, router } = await open();
     await userEvent.type(choice('Candidate Name'), name);
-    await userEvent.click(await findOption(option));
-    expect(field('Candidate Email')).toHaveValue('');
-    expect(field('Candidate Email')).toBeEnabled();
+    const found = await findOption(option);
+    expect(within(found).getByText(outcome)).toBeInTheDocument();
+    expect(within(found).getByText('Reopen to schedule')).toBeInTheDocument();
+    await userEvent.click(found);
+    expect(await screen.findByText('Reopen this candidate to schedule a meeting')).toBeInTheDocument();
+    expect(currentPath()).toBe(`/candidates/${idOf(name)}`);
+    // Back goes to the form, and not to this page again.
+    await act(() => router.navigate(-1));
+    expect(await screen.findByRole('heading', { name: 'Schedule a New Meeting', level: 1 })).toBeInTheDocument();
+    expect(currentPath()).toBe('/meetings/new');
+  });
+
+  it('R12: does not ask about the fields of a candidate before opening the closed one', async () => {
+    const { currentPath } = await open();
+    await userEvent.type(field('Candidate Email'), 'nina@example.com');
+    await pick('Position', 'QA Engineer');
+    await userEvent.type(choice('Candidate Name'), 'Ivy');
+    await userEvent.click(await findOption(/^Ivy · /));
+    expect(await screen.findByText('Reopen this candidate to schedule a meeting')).toBeInTheDocument();
+    expect(currentPath()).toBe(`/candidates/${idOf('Ivy')}`);
+  });
+
+  it('R12: asks about the fields of a candidate when Back goes to the form for a next round', async () => {
+    const { router, currentPath } = await open(`/meetings/new?candidateId=${ids.alice}`);
+    await act(() => router.navigate('/meetings/new'));
+    await waitFor(() => expect(choice('Candidate Name')).toHaveValue(''));
+    await userEvent.type(choice('Candidate Name'), 'Nina');
+    act(() => void router.navigate(-1));
+    expect(await screen.findByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+    expect(currentPath()).toBe('/meetings/new');
+  });
+
+  it('R12: asks when Back goes to the form of one who was reopened after being picked from the list', async () => {
+    const { router, currentPath } = await open();
+    await userEvent.type(choice('Candidate Name'), 'Ivy');
+    const found = await findOption(/^Ivy · /);
+    const ivy = db.candidates.find((candidate) => candidate.name === 'Ivy');
+    if (!ivy) throw new Error('No Ivy');
+    ivy.outcome = 'IN_PROGRESS';
+    await userEvent.click(found);
+    await waitFor(() => expect(choice('Candidate Name')).toHaveValue('Ivy'));
+    expect(currentPath()).toBe(`/meetings/new?candidateId=${ivy.id}`);
+    await act(() => router.navigate('/meetings/new'));
+    await waitFor(() => expect(choice('Candidate Name')).toHaveValue(''));
+    await userEvent.type(choice('Candidate Name'), 'Nina');
+    act(() => void router.navigate(-1));
+    expect(await screen.findByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+  });
+
+  it('R12: asks first when something about the meeting was entered, and keeps it all on Stay', async () => {
+    const { currentPath } = await open();
+    await userEvent.type(field('Title'), 'Round 2');
+    await userEvent.type(choice('Candidate Name'), 'Ivy');
+    await userEvent.click(await findOption(/^Ivy · /));
+    let ask = within(await screen.findByRole('dialog', { name: 'Leave without saving?' }));
+    await userEvent.click(ask.getByRole('button', { name: 'Stay' }));
+    expect(currentPath()).toBe('/meetings/new');
+    expect(field('Title')).toHaveValue('Round 2');
+    expect(choice('Candidate Name')).toHaveValue('Ivy');
+    expect(screen.queryByText('Reopen this candidate to schedule a meeting')).not.toBeInTheDocument();
+    await userEvent.click(choice('Candidate Name'));
+    await userEvent.click(await findOption(/^Ivy · /));
+    ask = within(await screen.findByRole('dialog', { name: 'Leave without saving?' }));
+    await userEvent.click(ask.getByRole('button', { name: 'Leave' }));
+    expect(await screen.findByText('Reopen this candidate to schedule a meeting')).toBeInTheDocument();
+    expect(currentPath()).toBe(`/candidates/${idOf('Ivy')}`);
   });
 
   it('starts over with a new candidate when the name is changed after choosing one', async () => {
@@ -315,9 +378,23 @@ describe('the candidate of a booking (SPEC 4.3)', () => {
     await waitFor(() => expect(errorOf(field('Candidate Email'))).toContain('This email belongs to Ivy (Software Engineer).'));
     expect(errorOf(field('Candidate Email'))).toContain('Passed');
     expect(screen.queryByRole('button', { name: 'Use this candidate' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View candidate' })).toBeInTheDocument();
     await userEvent.type(field('Candidate Email'), 'x');
     expect(errorOf(field('Candidate Email'))).toBe('');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('R14: opens the page of the closed candidate whose email it is, after asking about the meeting', async () => {
+    const { currentPath } = await open();
+    await fillNewCandidate();
+    await userEvent.clear(field('Candidate Email'));
+    await userEvent.type(field('Candidate Email'), 'ivy@example.com');
+    await fillMeeting();
+    await userEvent.click(submitButton());
+    await userEvent.click(await screen.findByRole('button', { name: 'View candidate' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Leave without saving?' })).getByRole('button', { name: 'Leave' }));
+    expect(await screen.findByText('Reopen this candidate to schedule a meeting')).toBeInTheDocument();
+    expect(currentPath()).toBe(`/candidates/${idOf('Ivy')}`);
   });
 
   it('R14: forgets whose email it was when another candidate is chosen from the list', async () => {
@@ -653,6 +730,14 @@ describe('leaving the form (SPEC 4, every page)', () => {
     dialog = within(await screen.findByRole('dialog', { name: 'Leave without saving?' }));
     await userEvent.click(dialog.getByRole('button', { name: 'Leave' }));
     expect(await screen.findByRole('heading', { name: 'Upcoming Meetings', level: 1 })).toBeInTheDocument();
+  });
+
+  it('asks also when only the candidate was entered', async () => {
+    const { currentPath } = await open();
+    await userEvent.type(choice('Candidate Name'), 'Nina');
+    await leave();
+    expect(await screen.findByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+    expect(currentPath()).toBe('/meetings/new');
   });
 
   it('can book another meeting while the first one is still being sent, and tells about both', async () => {

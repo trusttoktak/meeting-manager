@@ -1,10 +1,12 @@
 import { Modal } from 'antd';
 import { useEffect } from 'react';
-import { useBlocker } from 'react-router';
+import { useBlocker, type BlockerFunction } from 'react-router';
 
-/** Asks before the user leaves a page with something that is not saved (SPEC 4). */
-export function LeaveGuard({ when }: { when: boolean }) {
-  const blocker = useBlocker(when);
+type Navigation = Parameters<BlockerFunction>[0];
+
+/** Asks before the user leaves a page with something that is not saved (SPEC 4), except where isFreeTo allows. */
+export function LeaveGuard({ when, isFreeTo }: { when: boolean; isFreeTo?: (navigation: Navigation) => boolean }) {
+  const blocker = useBlocker((navigation) => when && !isFreeTo?.(navigation));
 
   // Closing the tab or a refresh: the browser asks in its own words.
   useEffect(() => {

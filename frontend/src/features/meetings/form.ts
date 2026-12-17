@@ -43,12 +43,18 @@ const peopleKey = ({ interviewerIds }: MeetingFormValues) => interviewerIds.toSo
 export const sameStart = (a: MeetingFormValues, b: MeetingFormValues) => startKey(a) === startKey(b);
 export const sameTimes = (a: MeetingFormValues, b: MeetingFormValues) => timeKey(a) === timeKey(b);
 
-export function hasChanges(values: MeetingFormValues, initial: MeetingFormValues) {
+/** Whether anything about the meeting itself changed, leaving out who the candidate is */
+export function hasMeetingChanges(values: MeetingFormValues, initial: MeetingFormValues) {
   const key = (from: MeetingFormValues) => {
-    const { name, email, position, title, type, status, notes } = from;
-    return JSON.stringify([name.trim(), email.trim(), position, title.trim(), timeKey(from), type, status, peopleKey(from), notes.trim()]);
+    const { title, type, status, notes } = from;
+    return JSON.stringify([title.trim(), timeKey(from), type, status, peopleKey(from), notes.trim()]);
   };
   return key(values) !== key(initial);
+}
+
+export function hasChanges(values: MeetingFormValues, initial: MeetingFormValues) {
+  const key = ({ name, email, position }: MeetingFormValues) => JSON.stringify([name.trim(), email.trim(), position]);
+  return key(values) !== key(initial) || hasMeetingChanges(values, initial);
 }
 
 /** The form has one day, so a meeting starts and ends on it. */
