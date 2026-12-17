@@ -1,4 +1,5 @@
-import type { Meeting } from '../../api/types';
+import type { Dayjs } from 'dayjs';
+import type { Meeting, MeetingCreateInput, MeetingUpdateInput, Position } from '../../api/types';
 
 export type MeetingView = 'upcoming' | 'history';
 
@@ -12,3 +13,26 @@ export interface MeetingFilters {
   mine: boolean;
   page: number;
 }
+
+/** What the booking form holds. The day and the times are in the timezone of the browser. */
+export interface MeetingFormValues {
+  name: string;
+  email: string;
+  position: Position | undefined;
+  title: string;
+  date: Dayjs | null;
+  start: Dayjs | null;
+  end: Dayjs | null;
+  type: Meeting['type'] | undefined;
+  /** CANCELLED is not here: that has its own button */
+  status: EditableStatus;
+  interviewerIds: string[];
+  notes: string;
+}
+
+export type EditableStatus = Exclude<Meeting['status'], 'CANCELLED'>;
+
+/** As the API has it: both in UTC */
+export type Period = Pick<Meeting, 'startAt' | 'endAt'>;
+
+export type SaveInput = { create: MeetingCreateInput } | { id: string; changes: MeetingUpdateInput };

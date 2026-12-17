@@ -1,6 +1,7 @@
 import { LoadingOutlined, SearchOutlined } from '@ant-design/icons';
 import { Checkbox, Flex, Input, Select, theme } from 'antd';
 import type { Meeting } from '../../api/types';
+import { useIsMobile } from '../../theme/useMediaQuery';
 import { MAX_SEARCH } from './filters';
 import { statusLabels } from './labels';
 import type { MeetingFilters } from './types';
@@ -25,6 +26,7 @@ const statusOptions: { value: StatusChoice; label: string }[] = [
 
 export function MeetingFilterBar({ filters, onChange, searchText, onSearchText, isLoading }: MeetingFilterBarProps) {
   const { token } = theme.useToken();
+  const isMobile = useIsMobile();
   return (
     <Flex wrap align="center" gap={12}>
       <Input
@@ -35,7 +37,8 @@ export function MeetingFilterBar({ filters, onChange, searchText, onSearchText, 
         maxLength={MAX_SEARCH}
         value={searchText}
         onChange={(event) => onSearchText(event.target.value)}
-        style={{ flex: '1 1 300px' }}
+        // On a row of its own on a phone (SPEC 4.8)
+        style={{ flex: isMobile ? '1 1 100%' : '1 1 300px' }}
       />
       <Select<StatusChoice>
         aria-label="Status"

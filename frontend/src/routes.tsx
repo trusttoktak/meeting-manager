@@ -1,9 +1,12 @@
 import type { RouteObject } from 'react-router';
 import { AppLayout } from './components/AppLayout';
 import { RequireAuth } from './features/auth/RequireAuth';
+import { RequirePermission } from './features/auth/RequirePermission';
 import { CrashPage } from './pages/CrashPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { EditMeetingPage } from './pages/EditMeetingPage';
 import { LoginPage } from './pages/LoginPage';
+import { NewMeetingPage } from './pages/NewMeetingPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 export const routes: RouteObject[] = [
@@ -18,6 +21,14 @@ export const routes: RouteObject[] = [
             element: <AppLayout />,
             children: [
               { path: '/', element: <DashboardPage /> },
+              {
+                element: <RequirePermission permission="meeting:create" />,
+                children: [{ path: '/meetings/new', element: <NewMeetingPage /> }],
+              },
+              {
+                element: <RequirePermission permission="meeting:update" />,
+                children: [{ path: '/meetings/:id/edit', element: <EditMeetingPage /> }],
+              },
               { path: '*', element: <NotFoundPage /> },
             ],
           },

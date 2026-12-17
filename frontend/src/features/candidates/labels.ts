@@ -9,5 +9,13 @@ export const positionLabels: Record<Position, string> = {
   DEVOPS_ENGINEER: 'DevOps Engineer',
 };
 
+export const outcomeLabels: Record<Candidate['outcome'], string> = {
+  IN_PROGRESS: 'In progress',
+  PASSED: 'Passed',
+  REJECTED: 'Rejected',
+};
+
+export const positionOptions = Object.entries(positionLabels).map(([value, label]) => ({ value: value as Position, label }));
+
 /** Also the title that the API gives to a meeting without one (SPEC 2) */
 export const candidateHeading = ({ name, position }: Pick<Candidate, 'name' | 'position'>) => `${name} – ${positionLabels[position]}`;

@@ -73,6 +73,8 @@ export function isErrorResponse(value: unknown): value is { error: ErrorBody } {
   return typeof code === 'string' && Object.hasOwn(messages, code) && typeof message === 'string';
 }
 
+export const isNotFound = (error: unknown) => error instanceof ApiError && error.code === 'NOT_FOUND';
+
 export function errorMessage(error: unknown) {
   if (error instanceof ApiError) return messages[error.code];
   if (isWakingError(error)) return WAKING_MESSAGE;

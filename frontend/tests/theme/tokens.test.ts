@@ -34,7 +34,7 @@ describe('theme tokens', () => {
   it.each(['light', 'dark'] as const)('%s text is at least 4.5:1 against its background (SPEC 4)', (mode) => {
     const t = tokensOf(mode);
     const components = getThemeConfig(mode, false).components ?? {};
-    const { Button, DatePicker, Dropdown, Form, Menu, Pagination, Radio, Select, Spin, Tabs } = components;
+    const { Button, DatePicker, Dropdown, Form, Input, Menu, Pagination, Radio, Select, Spin, Tabs } = components;
     const danger = Button?.dangerColor ?? '';
     // antd falls back to colorPrimary when a component has no color of its own
     const own = (color: string | undefined) => color ?? t.colorPrimary;
@@ -69,6 +69,9 @@ describe('theme tokens', () => {
       dropdownSelected: [own(Dropdown?.colorPrimary), card],
       datePickerHeaderHover: [own(DatePicker?.colorPrimary), card],
       datePickerSelectedDay: [DatePicker?.colorTextLightSolid ?? '#ffffff', own(DatePicker?.colorPrimary)],
+      lockedInput: [Input?.colorTextDisabled ?? t.colorTextDisabled, Input?.colorBgContainerDisabled ?? t.colorBgContainerDisabled],
+      lockedSelect: [Select?.colorTextDisabled ?? t.colorTextDisabled, Select?.colorBgContainerDisabled ?? t.colorBgContainerDisabled],
+      optionOutOfReach: [Select?.colorTextDisabled ?? t.colorTextDisabled, card],
       spinText: [own(Spin?.colorPrimary), card],
       radioText: [own(Radio?.colorPrimary), card],
       radioTextHover: [Radio?.colorPrimaryHover ?? t.colorPrimaryHover, card],
@@ -103,6 +106,10 @@ describe('theme tokens', () => {
     const { cellWidth, cellHeight } = getThemeConfig('light', true).components?.DatePicker ?? {};
     expect((cellWidth ?? Infinity) * 7).toBeLessThanOrEqual(320);
     expect(cellHeight).toBeGreaterThanOrEqual(44);
+  });
+
+  it('has times of 44px to tap on mobile (SPEC 4.8)', () => {
+    expect(getThemeConfig('light', true).components?.DatePicker?.timeCellHeight).toBeGreaterThanOrEqual(44);
   });
 
   it('uses 44px controls and 16px text on mobile (SPEC 4.8)', () => {

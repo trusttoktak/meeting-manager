@@ -71,6 +71,8 @@ export function getThemeConfig(mode: ThemeMode, mobile: boolean): ThemeConfig {
   // antd also uses the primary color for text, where the dark one is unreadable.
   // Each component below that does so gets the link color instead. Check the others before using them.
   const accent = { colorPrimary: c.link, colorPrimaryHover: c.linkHover, colorPrimaryActive: c.linkHover };
+  // A locked field still holds something to read, such as the email of the chosen candidate.
+  const locked = { colorTextDisabled: c.textSecondary, colorBgContainerDisabled: c.neutralBg };
 
   return {
     // colorLink is a seed, so antd ignores it as a plain override and would darken it in dark mode.
@@ -133,10 +135,11 @@ export function getThemeConfig(mode: ThemeMode, mobile: boolean): ThemeConfig {
         ...accent,
         colorTextLightSolid: mode === 'dark' ? c.canvas : c.surface,
         // antd sizes the days from controlHeightSM, which would make the calendar wider than a phone.
-        ...(mobile && { cellWidth: 44, cellHeight: 44 }),
+        ...(mobile && { cellWidth: 44, cellHeight: 44, timeCellHeight: 44 }),
       },
       Dropdown: accent,
       Form: { colorError: c.error, itemMarginBottom: 18, verticalLabelPadding: '0 0 6px' },
+      Input: locked,
       Menu: {
         itemSelectedColor: c.link,
         subMenuItemSelectedColor: c.link,
@@ -151,7 +154,7 @@ export function getThemeConfig(mode: ThemeMode, mobile: boolean): ThemeConfig {
         buttonSolidCheckedHoverBg: c.primaryHover,
         buttonSolidCheckedActiveBg: c.primaryActive,
       },
-      Select: accent,
+      Select: { ...accent, ...locked },
       Spin: accent,
       Tabs: { itemSelectedColor: c.link, itemHoverColor: c.link, itemActiveColor: c.linkHover, inkBarColor: c.link },
       Tag: { defaultBg: c.neutralBg, defaultColor: c.text },

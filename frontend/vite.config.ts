@@ -18,5 +18,7 @@ export default defineConfig(({ mode }) => ({
     include: ['tests/**/*.test.{ts,tsx}'],
     setupFiles: ['tests/setup.ts'],
     restoreMocks: true,
+    // Filling in the whole booking form takes jsdom about 4 seconds, and longer on CI.
+    testTimeout: 20_000,
   },
 }));
