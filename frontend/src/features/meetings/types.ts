@@ -1,5 +1,5 @@
 import type { Dayjs } from 'dayjs';
-import type { Meeting, MeetingCreateInput, MeetingUpdateInput, Position } from '../../api/types';
+import type { FeedbackInput, Meeting, MeetingCreateInput, MeetingUpdateInput, Position } from '../../api/types';
 
 export type MeetingView = 'upcoming' | 'history';
 
@@ -29,6 +29,9 @@ export interface MeetingFormValues {
   interviewerIds: string[];
   notes: string;
 }
+
+/** What the feedback form holds. There is no rating until one is chosen. */
+export type FeedbackValues = Partial<FeedbackInput> & Pick<FeedbackInput, 'comment'>;
 
 /** What is wrong with the day and the times, by field */
 export type WhenErrors = Partial<Record<'date' | 'start' | 'end', string>>;

@@ -1,9 +1,10 @@
 import { Form, Input, Radio, theme, Typography } from 'antd';
-import type { FeedbackInput, Meeting } from '../../api/types';
+import type { Meeting } from '../../api/types';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { FormDialog } from '../../components/FormDialog';
 import { formatPeriodWithOffset } from '../../lib/dates';
 import { useAddFeedback, useCancelMeeting, useDeleteMeeting } from './queries';
+import type { FeedbackValues } from './types';
 
 interface MeetingDialogProps {
   meeting: Meeting;
@@ -39,7 +40,6 @@ export function DeleteMeetingDialog({ meeting, onClosed }: MeetingDialogProps) {
   );
 }
 
-type FeedbackValues = Partial<FeedbackInput> & Pick<FeedbackInput, 'comment'>;
 const noFeedback: FeedbackValues = { rating: undefined, comment: '' };
 const ratings = [1, 2, 3, 4, 5];
 
