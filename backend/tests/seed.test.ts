@@ -42,6 +42,9 @@ describe('seedDatabase: demo accounts', () => {
     expect(await accounts()).toEqual(DEMO_ACCOUNTS);
     const response = await login('recruiter@example.com').expect(200);
     expect((response.body as { user: { id: string } }).user.id).toBe(before.id);
+    for (const name of ['dan', 'mia', 'ploy']) await login(`${name}@example.com`).expect(200);
+    // The right password of an account that waits for approval. A wrong one answers 401.
+    await login('nok@example.com').expect(403);
   });
 
   it('does not touch other accounts', async () => {
