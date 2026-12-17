@@ -1,4 +1,4 @@
-import type { MeetingStatus, MeetingType } from '../../generated/prisma/client.js';
+import type { ActivityAction, MeetingStatus, MeetingType } from '../../generated/prisma/client.js';
 import type { CandidateSummary } from '../candidates/types.js';
 
 export interface MeetingResponse {
@@ -33,6 +33,15 @@ export interface ActivityChange {
   field: 'title' | 'description' | 'startAt' | 'endAt' | 'status' | 'type' | 'interviewers';
   from: string | string[] | null;
   to: string | string[] | null;
+}
+
+export interface ActivityResponse {
+  id: string;
+  action: ActivityAction;
+  createdAt: string;
+  actor: { id: string; name: string };
+  /** Empty unless the action is `UPDATED` */
+  changes: ActivityChange[];
 }
 
 /** The people and the time that a create or an update tries to reserve */

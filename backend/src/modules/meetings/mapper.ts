@@ -1,6 +1,6 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import { toCandidate } from '../candidates/mapper.js';
-import type { FeedbackResponse, MeetingResponse } from './types.js';
+import type { ActivityChange, ActivityResponse, FeedbackResponse, MeetingResponse } from './types.js';
 
 /** Everything a Meeting response needs, without loading columns that must not leave the backend. */
 export const meetingInclude = {
@@ -21,6 +21,23 @@ export type FeedbackRow = Prisma.FeedbackGetPayload<{ include: typeof feedbackIn
 
 export function toFeedback({ id, rating, comment, author, createdAt }: FeedbackRow): FeedbackResponse {
   return { id, rating, comment, author: { id: author.id, name: author.name }, createdAt: createdAt.toISOString() };
+}
+
+export const activityInclude = {
+  actor: { select: { id: true, name: true } },
+} satisfies Prisma.MeetingActivityInclude;
+
+export type ActivityRow = Prisma.MeetingActivityGetPayload<{ include: typeof activityInclude }>;
+
+export function toActivity({ id, action, createdAt, actor, changes }: ActivityRow): ActivityResponse {
+  return {
+    id,
+    action,
+    createdAt: createdAt.toISOString(),
+    actor: { id: actor.id, name: actor.name },
+    // Prisma only knows that this column is JSON. Nothing but `describeChanges` and the seed writes it.
+    changes: changes as unknown as ActivityChange[],
+  };
 }
 
 export function toMeeting(row: MeetingRow): MeetingResponse {

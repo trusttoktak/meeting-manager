@@ -12,6 +12,7 @@ import {
   deleteMeeting,
   getCalendarFile,
   getMeeting,
+  listActivity,
   listMeetings,
   updateMeeting,
 } from './service.js';
@@ -40,6 +41,10 @@ export function meetingRoutes(db: PrismaClient): Router {
 
   router.get('/:id', requirePermission('meeting:read'), async (request, response) => {
     response.json(await getMeeting(db, pathId(request)));
+  });
+
+  router.get('/:id/activity', requirePermission('meeting:read'), async (request, response) => {
+    response.json({ data: await listActivity(db, pathId(request)) });
   });
 
   router.get('/:id/ics', requirePermission('meeting:read'), async (request, response) => {

@@ -6,9 +6,24 @@ import { isUniqueViolation, runTransaction, violatedExclusion } from '../../lib/
 import type { SessionUser } from '../auth/types.js';
 import { POSITION_LABELS, candidateExists, lockCandidate } from '../candidates/service.js';
 import { toCalendarFile } from './calendar.js';
-import { feedbackInclude, meetingInclude, toFeedback, toMeeting, type MeetingRow } from './mapper.js';
+import {
+  activityInclude,
+  feedbackInclude,
+  meetingInclude,
+  toActivity,
+  toFeedback,
+  toMeeting,
+  type MeetingRow,
+} from './mapper.js';
 import type { CreateMeetingInput, FeedbackInput, ListMeetingsQuery, UpdateMeetingInput } from './schema.js';
-import type { ActivityChange, Booking, FeedbackResponse, MeetingListResponse, MeetingResponse } from './types.js';
+import type {
+  ActivityChange,
+  ActivityResponse,
+  Booking,
+  FeedbackResponse,
+  MeetingListResponse,
+  MeetingResponse,
+} from './types.js';
 import { meetingViews } from './views.js';
 
 export async function listMeetings(
@@ -56,6 +71,18 @@ export async function getCalendarFile(db: PrismaClient, id: string): Promise<str
   if (!meeting) throw notFound();
   checkNotCancelled(meeting);
   return toCalendarFile(meeting);
+}
+
+/** The latest 50 changes, newest first. */
+export async function listActivity(db: PrismaClient, meetingId: string): Promise<ActivityResponse[]> {
+  const meeting = await db.meeting.findUnique({
+    where: { id: meetingId },
+    select: {
+      activities: { include: activityInclude, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50 },
+    },
+  });
+  if (!meeting) throw notFound();
+  return meeting.activities.map(toActivity);
 }
 
 export async function createMeeting(

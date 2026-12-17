@@ -6,6 +6,18 @@ export default async function setup(): Promise<void> {
   const url = getTestDatabaseUrl();
   await createDatabaseIfMissing(url);
   await migrateDatabase(url);
+  await removeLeftovers(url);
+}
+
+/** Some tests add this constraint to make a write fail. It stays behind when someone stops the tests halfway. */
+async function removeLeftovers(url: string): Promise<void> {
+  const db = createPrismaClient(url);
+  try {
+    await db.$executeRaw`ALTER TABLE meeting_activities DROP CONSTRAINT IF EXISTS always_fails`;
+    await db.$executeRaw`ALTER TABLE feedback DROP CONSTRAINT IF EXISTS always_fails`;
+  } finally {
+    await db.$disconnect();
+  }
 }
 
 async function createDatabaseIfMissing(url: string): Promise<void> {
