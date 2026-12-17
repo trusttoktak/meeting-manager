@@ -2,8 +2,15 @@ import express, { Router, type RequestHandler } from 'express';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { pathId } from '../../lib/params.js';
 import { currentUser, requirePermission } from '../../middleware/auth.js';
-import { noteSchema, searchCandidatesSchema, updateCandidateSchema } from './schema.js';
-import { checkCandidateId, getCandidate, saveNote, searchCandidates, updateCandidate } from './service.js';
+import { noteSchema, outcomeSchema, searchCandidatesSchema, updateCandidateSchema } from './schema.js';
+import {
+  checkCandidateId,
+  getCandidate,
+  saveNote,
+  searchCandidates,
+  setOutcome,
+  updateCandidate,
+} from './service.js';
 
 export function candidateRoutes(db: PrismaClient): Router {
   const router = Router();
@@ -41,6 +48,17 @@ export function candidateRoutes(db: PrismaClient): Router {
     async (request, response) => {
       const input = noteSchema.parse(request.body ?? {});
       response.json(await saveNote(db, currentUser(request), pathId(request), input));
+    },
+  );
+
+  router.put(
+    '/:id/outcome',
+    requirePermission('candidate:update-outcome'),
+    candidateIsKnown,
+    express.json(),
+    async (request, response) => {
+      const input = outcomeSchema.parse(request.body ?? {});
+      response.json(await setOutcome(db, pathId(request), input));
     },
   );
 

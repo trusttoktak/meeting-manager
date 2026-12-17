@@ -51,15 +51,15 @@ export function createMeeting(
   });
 }
 
-/** Resolves once some query is waiting for a lock, so that two requests really overlap in time. */
-export async function waitForBlockedQuery(db: PrismaClient): Promise<void> {
+/** Resolves once that many queries are waiting for a lock, so that requests really overlap in time. */
+export async function waitForBlockedQuery(db: PrismaClient, count = 1): Promise<void> {
   for (let i = 0; i < 100; i++) {
     const blocked = await db.$queryRaw<unknown[]>`
       SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`;
-    if (blocked.length > 0) return;
+    if (blocked.length >= count) return;
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
-  throw new Error('No query ever waited for a lock.');
+  throw new Error(`There were never ${count} queries waiting for a lock.`);
 }
 
 /**
@@ -80,4 +80,25 @@ export async function duringUncommitted<T>(
     return { started };
   });
   return running.started;
+}
+
+/** Locks a candidate, lets the actions queue up behind that lock one after the other, and only then releases it. */
+export async function queuedOnCandidate<T>(
+  db: PrismaClient,
+  candidateId: string,
+  actions: (() => PromiseLike<T>)[],
+): Promise<T[]> {
+  const running = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM candidates WHERE id = ${candidateId}::uuid FOR UPDATE`;
+    const started: Promise<T>[] = [];
+    for (const action of actions) {
+      const promise = Promise.resolve(action());
+      // Reported by the caller, which awaits it after the lock is gone.
+      promise.catch(() => undefined);
+      started.push(promise);
+      await waitForBlockedQuery(db, started.length);
+    }
+    return { started };
+  });
+  return Promise.all(running.started);
 }

@@ -1,12 +1,12 @@
 import type { Candidate, Position, Prisma, PrismaClient } from '../../generated/prisma/client.js';
 import { AppError, notFound } from '../../lib/errors.js';
 import { containsText } from '../../lib/search.js';
-import { TRANSACTION_LIMITS, isUniqueViolation } from '../../lib/transaction.js';
+import { TRANSACTION_LIMITS, isUniqueViolation, runTransaction } from '../../lib/transaction.js';
 import type { SessionUser } from '../auth/types.js';
 import { feedbackInclude, meetingInclude, toFeedback, toMeeting } from '../meetings/mapper.js';
 import { meetingViews } from '../meetings/views.js';
 import { toCandidate } from './mapper.js';
-import type { NoteInput, SearchCandidatesQuery, UpdateCandidateInput } from './schema.js';
+import type { NoteInput, OutcomeInput, SearchCandidatesQuery, UpdateCandidateInput } from './schema.js';
 import type { CandidateDetailResponse, CandidateSummary } from './types.js';
 
 /** The names used on screen and in generated meeting titles. */
@@ -131,4 +131,26 @@ export async function saveNote(
     await db.candidateNote.deleteMany({ where: key });
   }
   return getCandidate(db, candidateId);
+}
+
+/** Reopening is always allowed. Bookings lock the same row, so none can slip in between the check and the change. */
+export async function setOutcome(
+  db: PrismaClient,
+  id: string,
+  { outcome }: OutcomeInput,
+): Promise<CandidateDetailResponse> {
+  await runTransaction(db, async (tx) => {
+    await lockCandidate(tx, id);
+    // R13
+    if (outcome !== 'IN_PROGRESS') {
+      const upcoming = await tx.meeting.count({
+        where: { candidateId: id, ...meetingViews.upcoming.where(new Date()) },
+      });
+      if (upcoming > 0) {
+        throw new AppError(409, 'CANDIDATE_HAS_UPCOMING', 'This candidate still has upcoming meetings.');
+      }
+    }
+    await tx.candidate.update({ where: { id }, data: { outcome } });
+  });
+  return getCandidate(db, id);
 }

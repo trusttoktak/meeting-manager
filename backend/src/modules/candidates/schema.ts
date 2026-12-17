@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Position } from '../../generated/prisma/enums.js';
+import { Outcome, Position } from '../../generated/prisma/enums.js';
 import { changesSchema, emailField, requiredText, text } from '../../lib/fields.js';
 
 export const candidateSchema = z.strictObject({
@@ -18,6 +18,10 @@ export type UpdateCandidateInput = z.infer<typeof updateCandidateSchema>;
 export const noteSchema = z.strictObject({ body: text(5000) });
 
 export type NoteInput = z.infer<typeof noteSchema>;
+
+export const outcomeSchema = z.strictObject({ outcome: z.enum(Outcome, 'Choose an outcome.') });
+
+export type OutcomeInput = z.infer<typeof outcomeSchema>;
 
 export const searchCandidatesSchema = z.object({ q: text(254).default('') });
 

@@ -7,6 +7,7 @@ import {
   createMeeting,
   createUser,
   duringUncommitted,
+  queuedOnCandidate,
   resetDatabase,
   type MeetingOptions,
 } from '../../helpers/database.js';
@@ -208,7 +209,12 @@ describe('GET /api/candidates/:id', () => {
 });
 
 describe('every change to a candidate', () => {
-  const requests = (id: string) => [['patch', `/${id}`] as const, ['put', `/${id}/notes`] as const];
+  const requests = (id: string) =>
+    [
+      ['patch', `/${id}`],
+      ['put', `/${id}/notes`],
+      ['put', `/${id}/outcome`],
+    ] as const;
 
   it('answers 401 without a session', async () => {
     for (const [method, path] of requests(alice.id)) await request(app)[method](`/api/candidates${path}`).expect(401);
@@ -372,5 +378,133 @@ describe('PUT /api/candidates/:id/notes', () => {
     expect(response.status).toBe(400);
     expect(errorOf(response).code).toBe('VALIDATION_ERROR');
     expect(fieldsOf(response)).toEqual(fields);
+  });
+});
+
+describe('PUT /api/candidates/:id/outcome', () => {
+  const setOutcome = (outcome: unknown, user = recruiter) => call('put', `/${alice.id}/outcome`, user).send({ outcome });
+  const storedOutcome = async () => (await db.candidate.findUniqueOrThrow({ where: { id: alice.id } })).outcome;
+  const book = (start = 24) =>
+    request(app)
+      .post('/api/meetings')
+      .set('Cookie', cookieFor(recruiter))
+      .send({ candidateId: alice.id, startAt: hoursFromNow(start), endAt: hoursFromNow(start + 1), type: 'ONSITE' });
+
+  it('R7: answers 403 to an interviewer, even for a candidate that does not exist', async () => {
+    for (const id of [alice.id, UNKNOWN_ID]) {
+      const response = await call('put', `/${id}/outcome`).send({ outcome: 'PASSED' });
+      expect(response.status).toBe(403);
+      expect(errorOf(response).code).toBe('FORBIDDEN');
+    }
+    expect(await storedOutcome()).toBe('IN_PROGRESS');
+  });
+
+  it('closes, changes and reopens, and returns the whole candidate', async () => {
+    const past = await addMeeting(-5);
+    const bob = await createCandidate(db, 'Bob');
+    for (const outcome of ['PASSED', 'REJECTED', 'IN_PROGRESS'] as const) {
+      const response = await setOutcome(outcome);
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        id: alice.id,
+        name: 'Alice',
+        email: 'alice@example.com',
+        position: 'SOFTWARE_ENGINEER',
+        outcome,
+        notes: [],
+        upcomingMeetings: [],
+        history: [{ id: past.id, candidate: { outcome } }],
+      });
+      expect((await call('get', `/${alice.id}`)).body).toEqual(response.body);
+      expect(await storedOutcome()).toBe(outcome);
+    }
+    expect(await db.candidate.findUnique({ where: { id: bob.id } })).toEqual(bob);
+  });
+
+  it('R12: a closed candidate cannot be booked until someone reopens them', async () => {
+    await setOutcome('REJECTED').expect(200);
+    expect(errorOf(await book().expect(409)).code).toBe('CANDIDATE_CLOSED');
+    await setOutcome('IN_PROGRESS').expect(200);
+    await book().expect(201);
+  });
+
+  it.each([
+    ['a pending meeting', 24, 'PENDING'],
+    ['a confirmed meeting', 24, 'CONFIRMED'],
+    ['a meeting that is going on right now', -0.5, 'CONFIRMED'],
+  ] as const)('R13: cannot close a candidate with %s', async (_case, start, status) => {
+    await addMeeting(start, start + 1, { status });
+    for (const outcome of ['PASSED', 'REJECTED']) {
+      const response = await setOutcome(outcome);
+      expect(response.status).toBe(409);
+      expect(errorOf(response).code).toBe('CANDIDATE_HAS_UPCOMING');
+    }
+    expect(await storedOutcome()).toBe('IN_PROGRESS');
+  });
+
+  it('R13: ignores meetings that ended or were cancelled, and those of other candidates', async () => {
+    await addMeeting(-2, -1, { status: 'CONFIRMED' });
+    await addMeeting(24, 25, { status: 'CANCELLED' });
+    await addMeeting(24, 25, { candidateId: (await createCandidate(db, 'Bob')).id });
+    await setOutcome('PASSED').expect(200);
+  });
+
+  it('R13: never stops someone from reopening a candidate', async () => {
+    await db.candidate.update({ where: { id: alice.id }, data: { outcome: 'PASSED' } });
+    await addMeeting(24);
+    await setOutcome('IN_PROGRESS').expect(200);
+    expect(await storedOutcome()).toBe('IN_PROGRESS');
+  });
+
+  it.each([
+    ['no outcome', {}, ['outcome']],
+    ['null', { outcome: null }, ['outcome']],
+    ['an unknown outcome', { outcome: 'HIRED' }, ['outcome']],
+    ['another field', { outcome: 'PASSED', name: 'Eve' }, ['name']],
+  ])('rejects %s, before R13', async (_case, body, fields) => {
+    await addMeeting(24);
+    const response = await call('put', `/${alice.id}/outcome`, recruiter).send(body);
+    expect(response.status).toBe(400);
+    expect(errorOf(response).code).toBe('VALIDATION_ERROR');
+    expect(fieldsOf(response)).toEqual(fields);
+  });
+
+  describe('at the same moment as a booking', () => {
+    const close = () => setOutcome('PASSED');
+    const create = () => Promise.resolve(book());
+    const reschedule = async () => {
+      const { id } = await db.meeting.findFirstOrThrow();
+      return request(app)
+        .patch(`/api/meetings/${id}`)
+        .set('Cookie', cookieFor(recruiter))
+        .send({ startAt: hoursFromNow(24), endAt: hoursFromNow(25) });
+    };
+    const upcoming = () => db.meeting.count({ where: { endAt: { gt: new Date() } } });
+    // A meeting that ended can still be moved to a new time, which makes it upcoming again.
+    beforeEach(() => addMeeting(-5));
+
+    it.each([
+      ['a new meeting', create, 201],
+      ['a meeting that moves', reschedule, 200],
+    ])('R13: %s first means that the candidate stays open', async (_case, action, status) => {
+      const [booked, closed] = await queuedOnCandidate(db, alice.id, [action, close]);
+      expect(booked?.status).toBe(status);
+      expect(closed?.status).toBe(409);
+      expect(closed && errorOf(closed).code).toBe('CANDIDATE_HAS_UPCOMING');
+      expect(await storedOutcome()).toBe('IN_PROGRESS');
+      expect(await upcoming()).toBe(1);
+    });
+
+    it.each([
+      ['a new meeting', create],
+      ['a meeting that moves', reschedule],
+    ])('R12: closing first means that %s is rejected', async (_case, action) => {
+      const [closed, booked] = await queuedOnCandidate(db, alice.id, [close, action]);
+      expect(closed?.status).toBe(200);
+      expect(booked?.status).toBe(409);
+      expect(booked && errorOf(booked).code).toBe('CANDIDATE_CLOSED');
+      expect(await storedOutcome()).toBe('PASSED');
+      expect(await upcoming()).toBe(0);
+    });
   });
 });
