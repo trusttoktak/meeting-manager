@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { errorMessage, WAKING_MESSAGE } from '../../api/errors';
 import type { CandidateDetail } from '../../api/types';
 import { useWaking } from '../../components/useWaking';
-import { formatDay } from '../../lib/dates';
+import { formatDateTime, formatDay } from '../../lib/dates';
 import { useIsMobile } from '../../theme/useMediaQuery';
 import { useAuth } from '../auth/useAuth';
 import { useSaveNotes } from './queries';
@@ -21,7 +21,8 @@ export function InterviewNotes({ candidate: { id, notes }, onDirtyChange }: Inte
   const { user } = useAuth();
   const { mutate, isPending, error } = useSaveNotes(id);
   const waking = useWaking(isPending);
-  const saved = notes.find(({ author }) => author.id === user.id)?.body ?? '';
+  const own = notes.find(({ author }) => author.id === user.id);
+  const saved = own?.body ?? '';
   const others = notes.filter(({ author }) => author.id !== user.id);
   /** What the user is writing. Undefined while that is the same as what is saved. */
   const [draft, setDraft] = useState<string>();
@@ -52,6 +53,8 @@ export function InterviewNotes({ candidate: { id, notes }, onDirtyChange }: Inte
         </Form.Item>
         {error && <Alert role="alert" showIcon type="error" title={errorMessage(error)} style={{ marginBottom: token.marginSM }} />}
         <Flex align="center" justify="end" gap="small" wrap>
+          {/* Tells that what is in the field is stored (SPEC 4.4) */}
+          {own && <Typography.Text type="secondary">{`Last saved ${formatDateTime(own.updatedAt)}`}</Typography.Text>}
           <Typography.Text type="secondary" role="status">
             {waking && WAKING_MESSAGE}
           </Typography.Text>

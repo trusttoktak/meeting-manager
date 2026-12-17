@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it, vi } from 'vitest';
 import { db, ids, signInAs } from '../../src/mocks/db';
-import { card, cardIn, dialog, idOf, meetingOf, NEXT, openCandidate, PAST, RUNNING, section, titles } from '../candidate-steps';
+import { card, cardIn, dialog, idOf, meetingOf, NEXT, openCandidate, PAST, RUNNING, section, showTab, tab, titles } from '../candidate-steps';
+import { fillMeeting, submitButton } from '../meeting-form-steps';
 import { renderApp, setupMockApi } from '../render-app';
 import { stubDevice } from '../system-theme';
 
@@ -36,6 +37,7 @@ describe('candidate summary (SPEC 4.4)', () => {
   it('shows the meetings to come, soonest first, and the past ones, latest first', async () => {
     await openCandidate('Hiro');
     expect(titles(section('Meeting Info'))).toEqual([RUNNING]);
+    await showTab('History');
     expect(titles(section('History'))).toEqual(['Hiro – Backend Engineer', 'Phone screen']);
   });
 
@@ -49,6 +51,7 @@ describe('candidate summary (SPEC 4.4)', () => {
     expect(next.getByText(/Interviewers:/)).toHaveTextContent(/Dan \(dan@example\.com\).*Mia \(mia@example\.com\)/);
     expect(next.getByRole('link', { name: 'mia@example.com' })).toHaveAttribute('href', 'mailto:mia@example.com');
     // Only when there is one
+    await showTab('History');
     expect(card(PAST).queryByText(/Notes:/)).not.toBeInTheDocument();
   });
 
@@ -60,6 +63,7 @@ describe('candidate summary (SPEC 4.4)', () => {
 
   it('shows the feedback of a meeting', async () => {
     await openCandidate();
+    await showTab('History');
     const past = card(PAST);
     expect(past.getByText('4 / 5')).toBeInTheDocument();
     expect(past.getByText('Clear answers and tidy code.')).toBeInTheDocument();
@@ -69,8 +73,9 @@ describe('candidate summary (SPEC 4.4)', () => {
   it('says so when there are no meetings', async () => {
     db.meetings = db.meetings.filter((meeting) => meeting.candidateId !== ids.alice);
     await openCandidate();
-    expect(section('Meeting Info').getByText('No upcoming meetings')).toBeInTheDocument();
     expect(section('History').getByText('No past meetings')).toBeInTheDocument();
+    await showTab('Meeting Info');
+    expect(section('Meeting Info').getByText('No upcoming meetings')).toBeInTheDocument();
   });
 
   it('is what "View Details" opens', async () => {
@@ -109,6 +114,120 @@ describe('candidate summary (SPEC 4.4)', () => {
   });
 });
 
+describe('the tabs of meetings (SPEC 4.4)', () => {
+  const isShown = (name: 'Meeting Info' | 'History') => expect(tab(name)).toHaveAttribute('aria-selected', 'true');
+
+  it('names the number of meetings in each, and opens Meeting Info when one is to come', async () => {
+    const { currentPath } = await openCandidate();
+    expect(tab('Meeting Info')).toHaveTextContent('Meeting Info (2)');
+    expect(tab('History')).toHaveTextContent('History (1)');
+    isShown('Meeting Info');
+    expect(currentPath()).toBe(`/candidates/${ids.alice}`);
+  });
+
+  it('opens History when nothing is to come, without changing the address', async () => {
+    const { currentPath } = await openCandidate('Ivy');
+    isShown('History');
+    expect(tab('Meeting Info')).toHaveTextContent('Meeting Info (0)');
+    expect(titles(section('History'))).toEqual(['Final round – Meet the manager', 'Round 1 – Coding']);
+    expect(currentPath()).toBe(`/candidates/${idOf('Ivy')}`);
+  });
+
+  it('changes the tab without changing the address or the history of the browser', async () => {
+    const { router, currentPath } = await openCandidate();
+    const entry = router.state.location.key;
+    await showTab('History');
+    isShown('History');
+    expect(titles(section('History'))).toEqual([PAST]);
+    expect(currentPath()).toBe(`/candidates/${ids.alice}`);
+    // Pushing or replacing would both make a new entry.
+    expect(router.state.location.key).toBe(entry);
+  });
+
+  it('chooses the tab by the same rule again when the page is opened by Back', async () => {
+    const { router } = await openCandidate('Ivy');
+    await showTab('Meeting Info');
+    await act(() => router.navigate('/'));
+    await screen.findByRole('heading', { name: 'Upcoming Meetings' });
+    await act(() => router.navigate(-1));
+    await screen.findByRole('heading', { name: 'Ivy', level: 1 });
+    isShown('History');
+  });
+
+  it('does not change the tab by itself when the last meeting to come is cancelled', async () => {
+    await openCandidate('Hiro');
+    await userEvent.click(card(RUNNING).getByRole('button', { name: /^Cancel Meeting/ }));
+    await userEvent.click((await dialog('Cancel this meeting?')).getByRole('button', { name: 'Cancel Meeting' }));
+    expect(await section('Meeting Info').findByText('No upcoming meetings')).toBeInTheDocument();
+    isShown('Meeting Info');
+    expect(tab('History')).toHaveTextContent('History (3)');
+  });
+
+  it('does not change the tab by itself when a meeting is booked meanwhile', async () => {
+    const { queryClient } = await openCandidate('Ivy');
+    const [past] = db.meetings.filter((meeting) => meeting.candidateId === idOf('Ivy'));
+    if (!past) throw new Error('No meeting');
+    db.meetings.push({ ...past, id: 'x', startAt: '2026-12-20T03:00:00.000Z', endAt: '2026-12-20T04:00:00.000Z' });
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(tab('Meeting Info')).toHaveTextContent('Meeting Info (1)'));
+    isShown('History');
+  });
+
+  it('chooses by what the page has now, and not by what it had on the visit before', async () => {
+    const { router } = await openCandidate('Hiro');
+    await act(() => router.navigate('/'));
+    await screen.findByRole('heading', { name: 'Upcoming Meetings' });
+    meetingOf('Hiro', RUNNING).status = 'CANCELLED';
+    await act(() => router.navigate(-1));
+    await screen.findByRole('heading', { name: 'Hiro', level: 1 });
+    await waitFor(() => expect(tab('History')).toHaveTextContent('History (3)'));
+    isShown('History');
+  });
+
+  it('opens Meeting Info with the next round, after it is booked (SPEC 3)', async () => {
+    db.meetings = db.meetings.filter((meeting) => meeting.candidateId !== ids.alice || Date.parse(meeting.endAt) < Date.now());
+    await openCandidate();
+    isShown('History');
+    await userEvent.click(screen.getByRole('link', { name: 'Schedule Next Round' }));
+    await screen.findByRole('heading', { name: 'Schedule a New Meeting', level: 1 });
+    await fillMeeting();
+    await userEvent.click(submitButton());
+    expect(await screen.findByText('Meeting booked')).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Alice', level: 1 });
+    await waitFor(() => expect(tab('Meeting Info')).toHaveTextContent('Meeting Info (1)'));
+    isShown('Meeting Info');
+  });
+
+  it('chooses again when Back goes to another visit of the same page', async () => {
+    const { router } = await openCandidate();
+    await showTab('History');
+    await act(() => router.navigate(`/candidates/${ids.alice}`));
+    await waitFor(() => isShown('Meeting Info'));
+    await showTab('History');
+    await act(() => router.navigate(-1));
+    await waitFor(() => isShown('Meeting Info'));
+  });
+
+  it('keeps the headings in order with either tab, so that a screen reader skips no level', async () => {
+    const inOrder = () => {
+      const levels = screen.getAllByRole('heading').map((heading) => Number(heading.getAttribute('aria-level') ?? heading.tagName.slice(1)));
+      expect(levels[0]).toBe(1);
+      levels.forEach((level, index) => expect(level).toBeLessThanOrEqual((levels[index - 1] ?? 0) + 1));
+    };
+    await openCandidate();
+    inOrder();
+    await showTab('History');
+    inOrder();
+  });
+
+  it('shows the notes with either tab', async () => {
+    await openCandidate();
+    expect(section('Interview Notes').getByRole('textbox', { name: 'My notes' })).toBeInTheDocument();
+    await showTab('History');
+    expect(section('Interview Notes').getByRole('textbox', { name: 'My notes' })).toBeInTheDocument();
+  });
+});
+
 describe('a server that is waking up (SPEC 10)', () => {
   it('is mentioned while the page is loaded again, with the candidate still in view', async () => {
     const { queryClient } = await openCandidate();
@@ -140,6 +259,7 @@ describe('who may do what (SPEC 4.4)', () => {
   ])('a recruiter, with %s', async (_, name, title, actions) => {
     if (title === 'Called off') Object.assign(meetingOf(name, NEXT), { status: 'CANCELLED', title });
     await openCandidate(name);
+    if ([PAST, 'Called off'].includes(title)) await showTab('History');
     expect(actionsOf(title)).toEqual(actions.toSorted());
   });
 
@@ -153,6 +273,7 @@ describe('who may do what (SPEC 4.4)', () => {
   ])('an interviewer, with %s', async (_, user, name, title, actions) => {
     if (title === 'Called off') Object.assign(meetingOf(name, RUNNING), { status: 'CANCELLED', title });
     await openCandidate(name, user);
+    if ([PAST, 'Called off'].includes(title)) await showTab('History');
     expect(actionsOf(title)).toEqual(actions);
   });
 
@@ -302,6 +423,7 @@ describe('interview notes (SPEC 4.4)', () => {
     );
     await userEvent.type(mine(), ' Draft');
     await userEvent.click(save());
+    await showTab('History');
     await userEvent.click(card(PAST).getByRole('button', { name: /^Delete/ }));
     await userEvent.click((await dialog('Delete this meeting?')).getByRole('button', { name: 'Delete' }));
     expect(await section('History').findByText('No past meetings')).toBeInTheDocument();
@@ -310,11 +432,25 @@ describe('interview notes (SPEC 4.4)', () => {
     await waitFor(() => expect(section('History').getByText('No past meetings')).toBeInTheDocument());
   });
 
+  it('says when the notes of the user were saved last', async () => {
+    await openCandidate();
+    expect(notes().getByText('Last saved Dec 15, 2026 · 10:00 AM')).toBeInTheDocument();
+    await userEvent.type(mine(), ' Or March.');
+    await userEvent.click(save());
+    expect(await notes().findByText('Last saved Dec 16, 2026 · 10:00 AM')).toBeInTheDocument();
+  });
+
+  it('says nothing about saving before the user has notes', async () => {
+    await openCandidate('Alice', 'mia');
+    expect(notes().queryByText(/Last saved/)).not.toBeInTheDocument();
+  });
+
   it('deletes the notes when the text is emptied', async () => {
     await openCandidate();
     await userEvent.clear(mine());
     await userEvent.click(save());
     expect(await screen.findByText('Notes deleted')).toBeInTheDocument();
+    await waitFor(() => expect(notes().queryByText(/Last saved/)).not.toBeInTheDocument());
     expect(db.notes.some((note) => note.authorId === ids.recruiter)).toBe(false);
   });
 
@@ -332,6 +468,7 @@ describe('interview notes (SPEC 4.4)', () => {
     const { queryClient } = await openCandidate();
     await userEvent.type(mine(), ' Draft');
     await act(() => queryClient.invalidateQueries());
+    await showTab('History');
     await userEvent.click(card(PAST).getByRole('button', { name: /^Delete/ }));
     await userEvent.click((await dialog('Delete this meeting?')).getByRole('button', { name: 'Delete' }));
     await screen.findByText('Meeting deleted');

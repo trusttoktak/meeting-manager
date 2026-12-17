@@ -1,7 +1,7 @@
 import { LeftOutlined, PlusOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Flex, Typography } from 'antd';
+import { Alert, Button, Card, Flex, Tabs, Typography } from 'antd';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { errorMessage, isNotFound, WAKING_MESSAGE } from '../api/errors';
 import type { CandidateDetail, MeetingWithFeedback } from '../api/types';
 import { LeaveGuard } from '../components/LeaveGuard';
@@ -17,6 +17,7 @@ import { OutcomeSelect } from '../features/candidates/OutcomeSelect';
 import { useCandidate } from '../features/candidates/queries';
 import type { CandidateDialog } from '../features/candidates/types';
 import { MeetingDetails } from '../features/meetings/MeetingDetails';
+import type { MeetingView } from '../features/meetings/types';
 import { CancelMeetingDialog, DeleteMeetingDialog, FeedbackDialog } from '../features/meetings/MeetingDialogs';
 import { timezoneNote } from '../lib/dates';
 import { useNow } from '../lib/useNow';
@@ -27,15 +28,18 @@ const LOAD_FAILED = "Couldn't load the candidate";
 
 export function CandidatePage() {
   const { id = '' } = useParams();
-  return <CandidateLoader key={id} id={id} />;
+  // Each entry of the browser history is a visit of its own, also for the same candidate (SPEC 4.4).
+  const { key } = useLocation();
+  return <CandidateLoader key={`${id} ${key}`} id={id} />;
 }
 
 function CandidateLoader({ id }: { id: string }) {
   const query = useCandidate(id);
-  const { data, error, isFetching, failureReason, refetch } = query;
+  const { data, error, isFetching, isFetchedAfterMount, failureReason, refetch } = query;
   const waking = useWaking(isFetching, failureReason);
   if (isNotFound(error)) return <NotFoundPage />;
-  if (!data) return <PageStatus query={query} title={LOAD_FAILED} />;
+  // Not what was kept from a visit before: the tab is chosen from what the page shows first (SPEC 4.4).
+  if (!data || (isFetching && !isFetchedAfterMount)) return <PageStatus query={query} title={LOAD_FAILED} />;
   return (
     <>
       <div role="status">
@@ -61,30 +65,42 @@ function CandidateSummary({ candidate }: { candidate: CandidateDetail }) {
   const isMobile = useIsMobile();
   const now = useNow();
   const { id, name, email, position, outcome, upcomingMeetings, history } = candidate;
+  // Chosen once each time the page is opened, so it does not change under the user, such as when the last meeting
+  // to come is cancelled. Unlike the dashboard, it is not in the address: Back or a refresh chooses again (SPEC 4.4).
+  const [view, setView] = useState<MeetingView>(() => (upcomingMeetings.length > 0 ? 'upcoming' : 'history'));
   const [dialog, setDialog] = useState<CandidateDialog>();
   const [isDialogDirty, setIsDialogDirty] = useState(false);
   const [areNotesDirty, setAreNotesDirty] = useState(false);
-  /** What opened the dialog, and the heading to go to when that is gone afterwards */
+  /** What opened the dialog, and where to go when that is gone afterwards */
   const opener = useRef<Element | null>(null);
-  const fallback = useRef<HTMLElement | null>(null);
+  const fallback = useRef<() => HTMLElement | null>(() => null);
+  const tabs = useRef<HTMLDivElement>(null);
 
   const open = (next: CandidateDialog) => {
-    opener.current = document.activeElement;
-    fallback.current = opener.current?.closest('section')?.querySelector('h2') ?? null;
+    const from = document.activeElement;
+    opener.current = from;
+    // The tab in view, for a button of a meeting. Asked now, because the button may be gone later.
+    const isInTabs = from !== null && tabs.current?.contains(from) === true;
+    fallback.current = () => (isInTabs ? (tabs.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ?? null) : null);
     setDialog(next);
   };
   const onClosed = () => {
     setDialog(undefined);
     // Without this, the keyboard would start again at the top of the page.
-    if (!opener.current?.isConnected) fallback.current?.focus();
+    if (!opener.current?.isConnected) fallback.current()?.focus();
   };
 
   // The button may also go away later, when a slow server answers after the dialog has closed.
   useEffect(() => {
     if (dialog || !opener.current || opener.current.isConnected) return;
     opener.current = null;
-    if (document.activeElement === document.body) fallback.current?.focus();
+    if (document.activeElement === document.body) fallback.current()?.focus();
   }, [candidate, dialog]);
+
+  const tabItems = [
+    { key: 'upcoming', label: `Meeting Info (${upcomingMeetings.length})`, meetings: upcomingMeetings, empty: 'No upcoming meetings' },
+    { key: 'history', label: `History (${history.length})`, meetings: history, empty: 'No past meetings' },
+  ] as const;
 
   const cards = (meetings: MeetingWithFeedback[], empty: string) =>
     meetings.length === 0 ? (
@@ -140,11 +156,17 @@ function CandidateSummary({ candidate }: { candidate: CandidateDetail }) {
         </Flex>
       </div>
 
-      <Section title="Meeting Info">{cards(upcomingMeetings, 'No upcoming meetings')}</Section>
+      {/* Tabs instead of two sections, because a candidate with many rounds made the page too long (SPEC 4.4) */}
+      <div ref={tabs}>
+        <Tabs
+          activeKey={view}
+          onChange={(key) => setView(key === 'history' ? 'history' : 'upcoming')}
+          items={tabItems.map(({ key, label, meetings, empty }) => ({ key, label, children: key === view && cards(meetings, empty) }))}
+        />
+      </div>
       <Section title="Interview Notes">
         <InterviewNotes candidate={candidate} onDirtyChange={setAreNotesDirty} />
       </Section>
-      <Section title="History">{cards(history, 'No past meetings')}</Section>
 
       {dialog?.kind === 'edit' && <EditCandidateDialog candidate={dialog.candidate} onDirtyChange={setIsDialogDirty} onClosed={onClosed} />}
       {dialog?.kind === 'feedback' && <FeedbackDialog meeting={dialog.meeting} onDirtyChange={setIsDialogDirty} onClosed={onClosed} />}

@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 import { db, ids, signInAs } from '../src/mocks/db';
 import { renderApp } from './render-app';
@@ -27,18 +28,32 @@ export async function openCandidate(name = 'Alice', user: 'recruiter' | 'dan' | 
   return app;
 }
 
-export const section = (name: 'Meeting Info' | 'Interview Notes' | 'History') => within(screen.getByRole('region', { name }));
+type TabName = 'Meeting Info' | 'History';
+
+/** A tab of meetings by its name, whatever the number of meetings after it. antd puts "Tab 1 of 2" before the name of one in focus. */
+export const tab = (name: TabName) => screen.getByRole('tab', { name: new RegExp(`${name} \\(\\d+\\)$`) });
+export const showTab = (name: TabName) => userEvent.click(tab(name));
+
+/** The notes, or the tab of meetings that is in view. Fails for a tab that is not. */
+export function section(name: TabName | 'Interview Notes') {
+  if (name === 'Interview Notes') return within(screen.getByRole('region', { name }));
+  const chosen = tab(name);
+  if (chosen.getAttribute('aria-selected') !== 'true') throw new Error(`${name} is not the tab in view`);
+  const panel = document.getElementById(chosen.getAttribute('aria-controls') ?? '');
+  if (!panel) throw new Error(`No panel for ${name}`);
+  return within(panel);
+}
 type Scope = Pick<ReturnType<typeof section>, 'getByRole'>;
 
 export function cardIn(scope: Scope, title: string) {
-  const item = scope.getByRole('heading', { name: title, level: 3 }).closest('li');
+  const item = scope.getByRole('heading', { name: title, level: 2 }).closest('li');
   if (!item) throw new Error('No such card');
   return within(item);
 }
 export const card = (title: string) => cardIn(screen, title);
 
 export const titles = (scope: ReturnType<typeof section>) =>
-  scope.queryAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+  scope.queryAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
 
 /**
  * A dialog by its title. Not by its accessible name: while testing, antd gives the same id to everything on the page,

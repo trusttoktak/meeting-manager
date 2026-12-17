@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it, vi } from 'vitest';
 import { db, ids, signInAs } from '../../src/mocks/db';
-import { card, cardIn, dialog, idOf, meetingOf, NEXT, noDialog, openCandidate, PAST, RUNNING, section, titles } from '../candidate-steps';
+import { card, cardIn, dialog, idOf, meetingOf, NEXT, noDialog, openCandidate, PAST, RUNNING, section, showTab, tab, titles } from '../candidate-steps';
 import { errorOf } from '../meeting-form-steps';
 import { setupMockApi } from '../render-app';
 
@@ -27,7 +27,9 @@ describe('cancelling and deleting a meeting (SPEC 4.4, 4.5)', () => {
     await userEvent.click(card(NEXT).getByRole('button', { name: /^Cancel Meeting/ }));
     return dialog('Cancel this meeting?');
   };
+  /** The past one is in the History tab. */
   const askDelete = async (title = PAST) => {
+    if (title === PAST) await showTab('History');
     await userEvent.click(card(title).getByRole('button', { name: /^Delete/ }));
     return dialog('Delete this meeting?');
   };
@@ -51,12 +53,15 @@ describe('cancelling and deleting a meeting (SPEC 4.4, 4.5)', () => {
     const { id } = meetingOf('Alice', NEXT);
     await userEvent.click((await askCancel()).getByRole('button', { name: 'Cancel Meeting' }));
     expect(await screen.findByText('Meeting cancelled')).toBeInTheDocument();
-    await waitFor(() => expect(titles(section('History'))).toEqual([NEXT, PAST]));
-    expect(cardIn(section('History'), NEXT).getByText('Cancelled')).toBeInTheDocument();
+    await waitFor(() => expect(tab('History')).toHaveTextContent('History (2)'));
+    expect(tab('Meeting Info')).toHaveTextContent('Meeting Info (1)');
     expect(calls).toEqual([['POST', `/meetings/${id}/cancel`, undefined]]);
     await noDialog();
-    // The button is gone, so the keyboard goes on at the same part of the page.
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Meeting Info' })).toHaveFocus());
+    // The button is gone, so the keyboard goes on at the tab in view.
+    await waitFor(() => expect(tab('Meeting Info')).toHaveFocus());
+    await showTab('History');
+    expect(titles(section('History'))).toEqual([NEXT, PAST]);
+    expect(cardIn(section('History'), NEXT).getByText('Cancelled')).toBeInTheDocument();
   });
 
   it('deletes a meeting for good, and keeps the candidate', async () => {
@@ -80,7 +85,8 @@ describe('cancelling and deleting a meeting (SPEC 4.4, 4.5)', () => {
     meetingOf('Alice', NEXT).status = 'CANCELLED';
     await userEvent.click(ask.getByRole('button', { name: 'Cancel Meeting' }));
     expect(await ask.findByText('This meeting has been cancelled.')).toBeInTheDocument();
-    await waitFor(() => expect(titles(section('History'))).toContain(NEXT));
+    await waitFor(() => expect(titles(section('Meeting Info'))).not.toContain(NEXT));
+    expect(tab('History')).toHaveTextContent('History (2)');
     expect(screen.queryByText('Meeting cancelled')).not.toBeInTheDocument();
   });
 
@@ -107,6 +113,7 @@ describe('cancelling and deleting a meeting (SPEC 4.4, 4.5)', () => {
 
   it('does not ask for the activity of a meeting that is gone', async () => {
     await openCandidate();
+    await showTab('History');
     await userEvent.click(card(PAST).getByRole('button', { name: /^Activity/ }));
     await card(PAST).findByText(/created the meeting/);
     // Slow enough to see what the open activity does before the meeting leaves the page
@@ -130,8 +137,8 @@ describe('cancelling and deleting a meeting (SPEC 4.4, 4.5)', () => {
     await waitFor(noDialog, { timeout: 4000 });
     expect(card(NEXT).getByRole('button', { name: /^Cancel Meeting/ })).toHaveFocus();
     answer();
-    await waitFor(() => expect(titles(section('History'))).toContain(NEXT));
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Meeting Info' })).toHaveFocus());
+    await waitFor(() => expect(titles(section('Meeting Info'))).not.toContain(NEXT));
+    await waitFor(() => expect(tab('Meeting Info')).toHaveFocus());
   });
 
   it('closes with Esc', async () => {
@@ -144,7 +151,9 @@ describe('cancelling and deleting a meeting (SPEC 4.4, 4.5)', () => {
 });
 
 describe('adding feedback (SPEC 4.4, 4.5)', () => {
+  /** The past one is in the History tab. */
   async function openFeedback(title = PAST) {
+    if (title === PAST) await showTab('History');
     await userEvent.click(card(title).getByRole('button', { name: /^Add Feedback/ }));
     return dialog('Add Feedback');
   }
@@ -413,7 +422,7 @@ describe('the outcome of a candidate (SPEC 4.4)', () => {
     db.meetings = meetings;
     await choose('Rejected');
     expect(await screen.findByText(STILL_OPEN)).toBeInTheDocument();
-    await waitFor(() => expect(titles(section('Meeting Info'))).toContain(NEXT));
+    await waitFor(() => expect(tab('Meeting Info')).toHaveTextContent('Meeting Info (2)'));
     expect(screen.getByRole('link', { name: 'Schedule Next Round' })).toBeInTheDocument();
   });
 
@@ -424,11 +433,11 @@ describe('the outcome of a candidate (SPEC 4.4)', () => {
     db.meetings = meetings;
     await choose('Rejected');
     expect(await screen.findByRole('alert')).toHaveTextContent(STILL_OPEN);
-    await waitFor(() => expect(titles(section('Meeting Info'))).toContain(NEXT));
+    await waitFor(() => expect(tab('Meeting Info')).toHaveTextContent('Meeting Info (2)'));
     expect(screen.getByRole('alert')).toHaveTextContent(STILL_OPEN);
     endAll('Alice');
     await act(() => queryClient.invalidateQueries());
-    expect(await section('Meeting Info').findByText('No upcoming meetings')).toBeInTheDocument();
+    await waitFor(() => expect(tab('Meeting Info')).toHaveTextContent('Meeting Info (0)'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

@@ -14,6 +14,9 @@ export function formatPeriod(startAt: string, endAt: string) {
 
 export const formatDay = (value: string) => dayjs(value).format(DAY);
 
+/** Such as "Dec 17, 2026 · 8:30 PM" */
+export const formatDateTime = (value: string) => dayjs(value).format(`${DAY} · ${TIME}`);
+
 /** Short, for a list of changes that names the year itself. Such as "Dec 17, 10:00 AM" */
 export const formatMoment = (value: string) => dayjs(value).format(`MMM D, ${TIME}`);
 

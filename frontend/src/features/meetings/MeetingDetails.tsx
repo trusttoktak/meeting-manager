@@ -42,7 +42,8 @@ export function MeetingDetails({ meeting, now, onAction }: MeetingDetailsProps) 
     <Card styles={{ body: { padding: isMobile ? token.padding : 20 } }}>
       <Flex vertical gap={5} style={{ color: token.colorTextSecondary, overflowWrap: 'anywhere' }}>
         <Flex justify="space-between" align="start" gap="small">
-          <Typography.Title level={3} style={{ margin: 0, fontSize: 16, lineHeight: 1.5 }}>
+          {/* Right after the name of the candidate, like the cards of the dashboard: the tabs have no heading (SPEC 4.4) */}
+          <Typography.Title level={2} style={{ margin: 0, fontSize: 16, lineHeight: 1.5 }}>
             {title}
           </Typography.Title>
           <StatusTag status={status} />
