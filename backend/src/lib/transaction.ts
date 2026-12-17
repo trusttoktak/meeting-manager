@@ -2,6 +2,9 @@ import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 
 const MAX_RETRIES = 3;
 
+/** Waiting for a connection or another booking can take longer than Prisma's default limits of 2 and 5 seconds. */
+export const TRANSACTION_LIMITS = { maxWait: 15_000, timeout: 15_000 };
+
 /**
  * Runs `work` in a transaction. Simultaneous bookings can deadlock on the exclusion constraints, and PostgreSQL then
  * cancels one of them (40P01), so that one starts again from the beginning. `work` must not have other side effects.
@@ -12,8 +15,7 @@ export async function runTransaction<T>(
 ): Promise<T> {
   for (let retry = 0; ; retry++) {
     try {
-      // Waiting for another booking can take longer than Prisma's default limits of 2 and 5 seconds.
-      return await db.$transaction(work, { maxWait: 15_000, timeout: 15_000 });
+      return await db.$transaction(work, TRANSACTION_LIMITS);
     } catch (error) {
       if (!isDeadlock(error) || retry >= MAX_RETRIES) throw error;
     }

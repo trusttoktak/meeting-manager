@@ -35,3 +35,14 @@ export const dateTimeField = z.iso
   .datetime({ offset: true, error: DATE_MESSAGE })
   .transform((value) => new Date(value))
   .refine((date) => date.getUTCFullYear() >= 1 && date.getUTCFullYear() <= 9999, DATE_MESSAGE);
+
+/** The body of a PATCH: any of the fields, but at least one. */
+export const changesSchema = <Shape extends z.ZodRawShape>(shape: Shape) =>
+  z
+    .strictObject(shape)
+    .partial()
+    .refine((input) => Object.keys(input).length > 0, {
+      message: 'Send at least one field to change.',
+      // A body with only unknown fields already has its own error.
+      when: ({ issues }) => issues.length === 0,
+    });

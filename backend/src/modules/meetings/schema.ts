@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MeetingStatus, MeetingType } from '../../generated/prisma/enums.js';
-import { dateTimeField, idField, requiredText, text } from '../../lib/fields.js';
+import { changesSchema, dateTimeField, idField, requiredText, text } from '../../lib/fields.js';
 import { candidateSchema } from '../candidates/schema.js';
 
 const interviewerIds = z
@@ -36,14 +36,7 @@ export const createMeetingSchema = z
 
 export type CreateMeetingInput = z.infer<typeof createMeetingSchema>;
 
-export const updateMeetingSchema = z
-  .strictObject(meetingFields)
-  .partial()
-  .refine((input) => Object.keys(input).length > 0, {
-    message: 'Send at least one field to change.',
-    // A body with only unknown fields already has its own error.
-    when: ({ issues }) => issues.length === 0,
-  });
+export const updateMeetingSchema = changesSchema(meetingFields);
 
 export type UpdateMeetingInput = z.infer<typeof updateMeetingSchema>;
 

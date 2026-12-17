@@ -8,21 +8,7 @@ import { POSITION_LABELS, candidateExists, lockCandidate } from '../candidates/s
 import { feedbackInclude, meetingInclude, toFeedback, toMeeting, type MeetingRow } from './mapper.js';
 import type { CreateMeetingInput, FeedbackInput, ListMeetingsQuery, UpdateMeetingInput } from './schema.js';
 import type { ActivityChange, Booking, FeedbackResponse, MeetingListResponse, MeetingResponse } from './types.js';
-
-/** What counts as upcoming or history, and in which order (SPEC section 3). */
-export const meetingViews = {
-  upcoming: {
-    where: (now: Date) => ({ status: { not: 'CANCELLED' }, endAt: { gt: now } }),
-    orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
-  },
-  history: {
-    where: (now: Date) => ({ OR: [{ status: 'CANCELLED' }, { endAt: { lte: now } }] }),
-    orderBy: [{ startAt: 'desc' }, { id: 'desc' }],
-  },
-} satisfies Record<
-  ListMeetingsQuery['view'],
-  { where: (now: Date) => Prisma.MeetingWhereInput; orderBy: Prisma.MeetingOrderByWithRelationInput[] }
->;
+import { meetingViews } from './views.js';
 
 export async function listMeetings(
   db: PrismaClient,

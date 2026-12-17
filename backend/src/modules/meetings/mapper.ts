@@ -1,5 +1,5 @@
 import type { Prisma } from '../../generated/prisma/client.js';
-import { toCandidate } from '../candidates/service.js';
+import { toCandidate } from '../candidates/mapper.js';
 import type { FeedbackResponse, MeetingResponse } from './types.js';
 
 /** Everything a Meeting response needs, without loading columns that must not leave the backend. */
