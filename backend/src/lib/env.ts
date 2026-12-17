@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { PASSWORD_PATTERN } from './password.js';
+import { newPasswordField } from './fields.js';
 
 const integer = z.string().regex(/^\d+$/, 'must be a whole number').transform(Number);
 
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
-  SEED_USER_PASSWORD: z.string().regex(PASSWORD_PATTERN, 'must follow the password rules'),
+  SEED_USER_PASSWORD: newPasswordField,
   PORT: integer.default(3000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   /** Number of proxies in front of the backend, used to find the real client IP. */

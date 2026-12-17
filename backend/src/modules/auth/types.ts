@@ -7,3 +7,7 @@ export interface Session {
   user: SessionUser;
   permissions: readonly Permission[];
 }
+
+export interface RegisterResponse {
+  status: 'PENDING';
+}

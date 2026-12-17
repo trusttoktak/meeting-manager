@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { COMMON_PASSWORDS } from './common-passwords.js';
+import { PASSWORD_PATTERN } from './password.js';
 
 /** PostgreSQL cannot store the NUL character in text. */
 const WITHOUT_NUL = /^[^\0]*$/;
@@ -25,6 +27,15 @@ export const emailField = z
   .trim()
   .toLowerCase()
   .pipe(z.email('Enter a valid email.').max(254, 'Use at most 254 characters.'));
+
+/** A password that someone chooses. Never trimmed or changed, so that they can log in with exactly what they typed. */
+export const newPasswordField = z
+  .string('Enter a password.')
+  .regex(PASSWORD_PATTERN, {
+    message: 'Use 8-16 characters with upper case, lower case, a number and one of ! @ # $ % ^ & * _ - . ?',
+    abort: true,
+  })
+  .refine((password) => !COMMON_PASSWORDS.has(password.toLowerCase()), 'This password is too easy to guess');
 
 export const idField = (message: string) => z.guid(message).toLowerCase();
 

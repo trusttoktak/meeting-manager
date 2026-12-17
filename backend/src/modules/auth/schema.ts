@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { emailField } from '../../lib/fields.js';
+import { emailField, newPasswordField, requiredText } from '../../lib/fields.js';
 
 /** The password format is not checked here: a wrong password is just a wrong password. */
 export const loginSchema = z.strictObject({
@@ -8,3 +8,11 @@ export const loginSchema = z.strictObject({
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
+
+export const registerSchema = z.strictObject({
+  name: requiredText(100, 'Enter your name.'),
+  email: emailField,
+  password: newPasswordField,
+});
+
+export type RegisterInput = z.infer<typeof registerSchema>;

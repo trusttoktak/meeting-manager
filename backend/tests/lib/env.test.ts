@@ -30,6 +30,7 @@ describe('parseEnv', () => {
   it.each([
     ['JWT_SECRET', 'x'.repeat(31)],
     ['SEED_USER_PASSWORD', 'too-simple'],
+    ['SEED_USER_PASSWORD', 'Password1!'],
     ['TRUST_PROXY', 'true'],
     ['TRUST_PROXY', '-1'],
     ['TRUST_PROXY', ''],

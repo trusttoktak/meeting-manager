@@ -4,7 +4,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { AppConfig } from '../../../src/app.js';
 import { hashPassword } from '../../../src/lib/password.js';
 import { TEST_SECRET, cookieFor, createTestApp, createTestDatabaseClient } from '../../helpers/app.js';
-import { createUser, resetDatabase } from '../../helpers/database.js';
+import { createUser, duringUncommitted, resetDatabase } from '../../helpers/database.js';
+import { errorOf, fieldsOf } from '../../helpers/http.js';
 
 const db = createTestDatabaseClient();
 const PASSWORD = 'Interview#2026';
@@ -22,6 +23,7 @@ afterAll(() => db.$disconnect());
 // A new app for every call, so that the rate limit of one test never reaches another.
 const login = (body: object, config?: Partial<AppConfig>) =>
   request(createTestApp(db, config)).post('/api/auth/login').send(body);
+const register = (body: object) => request(createTestApp(db)).post('/api/auth/register').send(body);
 const me = (cookie?: string) => {
   const call = request(createTestApp(db)).get('/api/auth/me');
   return cookie === undefined ? call : call.set('Cookie', cookie);
@@ -122,9 +124,120 @@ describe('POST /api/auth/login', () => {
   });
 });
 
-describe('login rate limit', () => {
+describe('POST /api/auth/register', () => {
+  const INPUT = { name: 'Nok', email: 'nok@example.com', password: PASSWORD };
+
+  it('creates a pending interviewer without starting a session', async () => {
+    const response = await register(INPUT);
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({ status: 'PENDING' });
+    expect(setCookie(response)).toBe('');
+
+    const users = await db.user.findMany();
+    expect(users).toHaveLength(1);
+    expect(users[0]).toMatchObject({ name: 'Nok', email: 'nok@example.com', role: 'INTERVIEWER', status: 'PENDING' });
+  });
+
+  it('stores the password as an Argon2id hash, and it works once the account is approved', async () => {
+    await register(INPUT).expect(201);
+    const { id, passwordHash: stored } = await db.user.findFirstOrThrow();
+    expect(stored).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
+
+    expect(codeOf(await login({ email: INPUT.email, password: PASSWORD }).expect(403))).toBe('ACCOUNT_PENDING');
+    await db.user.update({ where: { id }, data: { status: 'ACTIVE' } });
+    await login({ email: INPUT.email, password: PASSWORD }).expect(200);
+    await login({ email: INPUT.email, password: PASSWORD.toLowerCase() }).expect(401);
+  });
+
+  it('trims the name and the email, and stores the email in lower case', async () => {
+    await register({ ...INPUT, name: '  Nok  ', email: ' NOK@Example.com ' }).expect(201);
+    expect(await db.user.findFirst()).toMatchObject({ name: 'Nok', email: 'nok@example.com' });
+  });
+
+  it.each([
+    ['nothing', {}, ['email', 'name', 'password']],
+    ['an empty name', { ...INPUT, name: '   ' }, ['name']],
+    ['a name of 101 characters', { ...INPUT, name: 'x'.repeat(101) }, ['name']],
+    ['a broken email', { ...INPUT, email: 'nok@' }, ['email']],
+    ['an email of 255 characters', { ...INPUT, email: `${'x'.repeat(243)}@example.com` }, ['email']],
+    ['a role', { ...INPUT, role: 'RECRUITER' }, ['role']],
+    ['a status', { ...INPUT, status: 'ACTIVE' }, ['status']],
+    ['the confirmed password', { ...INPUT, confirmPassword: PASSWORD }, ['confirmPassword']],
+  ])('answers 400 to %s', async (_case, body, fields) => {
+    const response = await register(body);
+    expect(response.status).toBe(400);
+    expect(codeOf(response)).toBe('VALIDATION_ERROR');
+    expect(fieldsOf(response)?.sort()).toEqual(fields);
+    expect(await db.user.count()).toBe(0);
+  });
+
+  it.each([
+    ['7 characters', 'Abcd#12'],
+    ['17 characters', 'Interview#2026abc'],
+    ['no upper case letter', 'interview#2026'],
+    ['no lower case letter', 'INTERVIEW#2026'],
+    ['no number', 'Interview#Room'],
+    ['no symbol', 'Interview2026'],
+    ['a symbol outside the list', 'Interview#2026+'],
+    ['a space', 'Interview #2026'],
+    ['a space at the end, which is never trimmed', 'Interview#2026 '],
+    ['a line break at the end', 'Interview#2026\n'],
+    ['Thai letters', 'Interview#2026ก'],
+    ['a number instead of text', 12345678],
+  ])('rejects a password with %s', async (_case, password) => {
+    const response = await register({ ...INPUT, password });
+    expect(response.status).toBe(400);
+    expect(fieldsOf(response)).toEqual(['password']);
+    expect(await db.user.count()).toBe(0);
+  });
+
+  it.each(['Abcdef#1', 'Interview#2026ab', 'aZ9!@#$%^&*_-.?'])('accepts the password %s', async (password) => {
+    await register({ ...INPUT, password }).expect(201);
+  });
+
+  it.each(['Password1!', 'pASSWORD1!', 'P@ssw0rd', 'P@ssw0rd123', 'Pa$$word1', 'Password!1', 'Qwerty123!'])(
+    'rejects the common password %s, whatever its case',
+    async (password) => {
+      const response = await register({ ...INPUT, password });
+      expect(response.status).toBe(400);
+      expect(errorOf(response).details).toEqual([
+        { field: 'password', message: 'This password is too easy to guess' },
+      ]);
+    },
+  );
+
+  it('only compares the whole password with the common ones', async () => {
+    await register({ ...INPUT, password: 'xPassword1!' }).expect(201);
+  });
+
+  it('answers 409 EMAIL_TAKEN whatever the case of the email or the status of the account', async () => {
+    const existing = await createUser(db, 'Old Nok', { email: INPUT.email, status: 'DISABLED' });
+    const response = await register({ ...INPUT, email: 'NOK@example.com' });
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: { code: 'EMAIL_TAKEN', message: 'This email already has an account.' } });
+    expect(await db.user.findMany()).toEqual([existing]);
+  });
+
+  it('reports a broken field before a taken email', async () => {
+    await createUser(db, 'Nok', { email: INPUT.email });
+    await register({ ...INPUT, password: 'short' }).expect(400);
+  });
+
+  it('answers 409 to the second of two simultaneous requests', async () => {
+    const response = await duringUncommitted(
+      db,
+      (tx) => tx.user.create({ data: { name: 'First', email: INPUT.email, passwordHash } }),
+      () => register(INPUT),
+    );
+    expect(response.status).toBe(409);
+    expect(codeOf(response)).toBe('EMAIL_TAKEN');
+    expect(await db.user.findMany({ select: { name: true } })).toEqual([{ name: 'First' }]);
+  });
+});
+
+describe.each(['login', 'register'])('%s rate limit', (endpoint) => {
   const attempt = (app: ReturnType<typeof createTestApp>, ip: string) =>
-    request(app).post('/api/auth/login').set('X-Forwarded-For', ip).send({});
+    request(app).post(`/api/auth/${endpoint}`).set('X-Forwarded-For', ip).send({});
 
   it('allows 10 attempts per minute per IP', async () => {
     const app = createTestApp(db, { TRUST_PROXY: 1 });
@@ -150,6 +263,16 @@ describe('login rate limit', () => {
     for (let i = 0; i < 10; i++) await attempt(behindProxy, `10.0.0.${i}, 203.0.113.1`).expect(400);
     await attempt(behindProxy, '10.0.0.99, 203.0.113.1').expect(429);
   });
+});
+
+it('counts login and register separately, and checks the limit before the body', async () => {
+  const app = createTestApp(db);
+  for (let i = 0; i < 10; i++) await request(app).post('/api/auth/login').send({}).expect(400);
+  await request(app).post('/api/auth/login').send({}).expect(429);
+
+  const broken = () => request(app).post('/api/auth/register').type('json').send('{');
+  for (let i = 0; i < 10; i++) await broken().expect(400);
+  expect(codeOf(await broken().expect(429))).toBe('RATE_LIMITED');
 });
 
 describe('GET /api/auth/me', () => {
