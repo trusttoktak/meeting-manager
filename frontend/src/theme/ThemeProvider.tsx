@@ -8,6 +8,12 @@ import { ThemeContext } from './useTheme';
 // The theme has no token for the weight of a label.
 const formConfig = { styles: { label: { fontWeight: 500 } } };
 
+// A long dialog scrolls between its title and its buttons (SPEC 4.8). The 4px leave room for the ring around a field in focus.
+const modalConfig = {
+  centered: true,
+  styles: { body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto', marginInline: -4, paddingInline: 4 } },
+} as const;
+
 // Also read by the inline script in index.html
 const STORAGE_KEY = 'theme';
 
@@ -52,7 +58,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return (
     <ThemeContext value={context}>
-      <ConfigProvider theme={config} form={formConfig}>
+      <ConfigProvider theme={config} form={formConfig} modal={modalConfig}>
         <App>{children}</App>
       </ConfigProvider>
     </ThemeContext>

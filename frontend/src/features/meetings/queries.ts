@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { App } from 'antd';
 import { request } from '../../api/client';
+import type { FeedbackInput } from '../../api/types';
 import type { MeetingFilters, Period, SaveInput } from './types';
 
 export function useMeetings({ view, status, q, mine, page }: MeetingFilters) {
@@ -41,6 +42,49 @@ export function useAvailability(period: Period | null, excludeMeetingId?: string
     enabled: period !== null,
   });
 }
+
+/** Who changed what, for a meeting whose activity is open */
+export function useMeetingActivity(id: string) {
+  return useQuery({
+    queryKey: ['meetings', 'activity', id],
+    queryFn: ({ signal }) => request('get', '/meetings/{id}/activity', { path: { id }, signal }),
+  });
+}
+
+/** Everything that shows meetings, except the activity of one that was deleted, which may still be open */
+const reload = (client: QueryClient, deletedId?: string) =>
+  Promise.all(
+    ['meetings', 'candidates', 'interviewers'].map((key) =>
+      client.invalidateQueries({ queryKey: [key], predicate: ({ queryKey }) => !deletedId || queryKey[2] !== deletedId }),
+    ),
+  );
+
+/** How long a dialog stays open for the page behind it. A sleeping server would keep it open for a minute. */
+const RELOAD_WAIT = 2_000;
+
+/** A change of one meeting. Someone else may have cancelled or deleted it first, so a failure reloads too. */
+function useMeetingChange<Input>(send: (input: Input) => Promise<unknown>, text: string, deletedId?: string) {
+  const client = useQueryClient();
+  const { message } = App.useApp();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: () => {
+      void message.success(text);
+      // So that the dialog closes over the new state
+      return Promise.race([reload(client, deletedId), new Promise((resolve) => setTimeout(resolve, RELOAD_WAIT))]);
+    },
+    onError: () => void reload(client),
+  });
+}
+
+export const useCancelMeeting = (id: string) =>
+  useMeetingChange<void>(() => request('post', '/meetings/{id}/cancel', { path: { id } }), 'Meeting cancelled');
+
+export const useDeleteMeeting = (id: string) =>
+  useMeetingChange<void>(() => request('delete', '/meetings/{id}', { path: { id } }), 'Meeting deleted', id);
+
+export const useAddFeedback = (id: string) =>
+  useMeetingChange((body: FeedbackInput) => request('post', '/meetings/{id}/feedback', { path: { id }, body }), 'Feedback saved');
 
 export function useSaveMeeting() {
   const client = useQueryClient();

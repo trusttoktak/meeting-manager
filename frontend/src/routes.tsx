@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 import { AppLayout } from './components/AppLayout';
 import { RequireAuth } from './features/auth/RequireAuth';
 import { RequirePermission } from './features/auth/RequirePermission';
+import { CandidatePage } from './pages/CandidatePage';
 import { CrashPage } from './pages/CrashPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EditMeetingPage } from './pages/EditMeetingPage';
@@ -21,6 +22,7 @@ export const routes: RouteObject[] = [
             element: <AppLayout />,
             children: [
               { path: '/', element: <DashboardPage /> },
+              { path: '/candidates/:id', element: <CandidatePage /> },
               {
                 element: <RequirePermission permission="meeting:create" />,
                 children: [{ path: '/meetings/new', element: <NewMeetingPage /> }],

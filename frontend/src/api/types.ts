@@ -13,6 +13,7 @@ export type FeedbackInput = Schemas['FeedbackInput'];
 export type Interviewer = Schemas['Interviewer'];
 export type LoginInput = Schemas['LoginInput'];
 export type Meeting = Schemas['Meeting'];
+export type MeetingWithFeedback = Schemas['MeetingWithFeedback'];
 export type MeetingCreateInput = Schemas['MeetingCreateInput'];
 export type MeetingUpdateInput = Schemas['MeetingUpdateInput'];
 export type Permission = Schemas['Permission'];

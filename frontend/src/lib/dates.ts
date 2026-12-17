@@ -12,13 +12,21 @@ export function formatPeriod(startAt: string, endAt: string) {
   return `${start.format(`${DAY} · ${TIME}`)} – ${end.format(end.isSame(start, 'day') ? TIME : `${DAY} · ${TIME}`)}`;
 }
 
+export const formatDay = (value: string) => dayjs(value).format(DAY);
+
+/** Short, for a list of changes that names the year itself. Such as "Dec 17, 10:00 AM" */
+export const formatMoment = (value: string) => dayjs(value).format(`MMM D, ${TIME}`);
+
+const zoneFormat = () => new Intl.DateTimeFormat('en-US', { timeZoneName: 'shortOffset' });
+const offsetOn = (day: Date) => zoneFormat().formatToParts(day).find(({ type }) => type === 'timeZoneName')?.value;
+
+/** With the offset of that day at the end, for a dialog that covers the note about the timezone (SPEC 5) */
+export const formatPeriodWithOffset = (startAt: string, endAt: string) =>
+  `${formatPeriod(startAt, endAt)} (${offsetOn(new Date(startAt))})`;
+
 /** The moment of a time of day on a date, for the API */
 export const atTime = (date: Dayjs, time: Dayjs) =>
   date.hour(time.hour()).minute(time.minute()).second(0).millisecond(0).toISOString();
 
 /** Such as "Times shown in Asia/Bangkok (GMT+7)", with the offset of today. Goes above the times of a page (SPEC 5). */
-export function timezoneNote() {
-  const format = new Intl.DateTimeFormat('en-US', { timeZoneName: 'shortOffset' });
-  const offset = format.formatToParts(new Date()).find(({ type }) => type === 'timeZoneName')?.value;
-  return `Times shown in ${format.resolvedOptions().timeZone} (${offset})`;
-}
+export const timezoneNote = () => `Times shown in ${zoneFormat().resolvedOptions().timeZone} (${offsetOn(new Date())})`;
