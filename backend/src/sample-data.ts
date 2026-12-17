@@ -46,7 +46,7 @@ const CANDIDATES: SampleCandidate[] = [
         title: 'Round 1 – Technical screen',
         type: 'ZOOM',
         status: 'CONFIRMED',
-        interviewers: ['dan'],
+        interviewers: ['recruiter', 'dan'],
         feedback: [{ author: 'dan', rating: 4, comment: 'Clear answers and clean code. A little unsure about indexes.' }],
       },
       {
@@ -84,7 +84,7 @@ const CANDIDATES: SampleCandidate[] = [
         title: 'Round 1 – Technical screen',
         type: 'GOOGLE_MEET',
         status: 'CONFIRMED',
-        interviewers: ['dan'],
+        interviewers: ['recruiter', 'dan'],
         feedback: [{ author: 'dan', rating: 3, comment: 'Solid basics, but needed hints on the second task.' }],
       },
       {
@@ -152,7 +152,14 @@ const CANDIDATES: SampleCandidate[] = [
     name: 'Frank',
     position: 'DEVOPS_ENGINEER',
     meetings: [
-      { day: 1, hour: 8, title: 'Round 1 – Technical screen', type: 'ZOOM', status: 'PENDING', interviewers: ['mia'] },
+      {
+        day: 1,
+        hour: 8,
+        title: 'Round 1 – Technical screen',
+        type: 'ZOOM',
+        status: 'PENDING',
+        interviewers: ['recruiter', 'mia'],
+      },
       {
         day: 3,
         hour: 6,
@@ -194,7 +201,7 @@ const CANDIDATES: SampleCandidate[] = [
     name: 'Iris',
     position: 'FRONTEND_ENGINEER',
     meetings: [
-      { day: 6, hour: 7, type: 'ZOOM', status: 'CONFIRMED', interviewers: ['ploy'] },
+      { day: 6, hour: 7, type: 'ZOOM', status: 'CONFIRMED', interviewers: ['recruiter', 'ploy'] },
       { day: 24, hour: 3, title: 'Round 2 – Manager interview', type: 'ONSITE', status: 'PENDING', interviewers: ['mia'] },
     ],
   },

@@ -99,6 +99,19 @@ describe('seedDatabase: sample data', () => {
     expect(Math.max(...[...rounds.values()].map((list) => list.length))).toBeGreaterThan(1);
   });
 
+  it('gives the Demo Recruiter 3 or 4 interviews, both in the past and coming up', async () => {
+    await seedDatabase(db, PASSWORD);
+    const now = new Date();
+    const interviews = (await meetings()).filter(({ interviewers }) =>
+      interviewers.some(({ user }) => user.email === 'recruiter@example.com'),
+    );
+    expect(interviews.length).toBeGreaterThanOrEqual(3);
+    expect(interviews.length).toBeLessThanOrEqual(4);
+    expect(interviews.filter(({ endAt }) => endAt < now).length).toBeGreaterThan(0);
+    expect(interviews.filter(({ startAt }) => startAt > now).length).toBeGreaterThan(0);
+    expect(interviews.map(({ status }) => status)).not.toContain('CANCELLED');
+  });
+
   it('follows the rules that the database does not check', async () => {
     await seedDatabase(db, PASSWORD);
     const now = new Date();
@@ -118,6 +131,10 @@ describe('seedDatabase: sample data', () => {
       expect(actions[0]).toMatchObject({ action: 'CREATED', changes: [], createdAt: meeting.createdAt });
       expect(actions.at(-1)?.createdAt).toEqual(meeting.updatedAt);
       expect(actions.at(-1)?.action === 'CANCELLED').toBe(meeting.status === 'CANCELLED');
+      if (meeting.status === 'CONFIRMED') {
+        const changes = [{ field: 'status', from: 'PENDING', to: 'CONFIRMED' }];
+        expect(actions.at(-1)).toMatchObject({ action: 'UPDATED', changes });
+      }
       expect(meeting.updatedAt <= now).toBe(true);
     }
   });
