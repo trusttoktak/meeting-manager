@@ -58,6 +58,23 @@ export const listMeetingsSchema = z.object({
 
 export type ListMeetingsQuery = z.infer<typeof listMeetingsSchema>;
 
+const DAY = 24 * 60 * 60 * 1000;
+
+// A time in the wrong format reaches the checks below as plain text, so they only run when both times are valid.
+const bothValid = { when: ({ issues }: { issues: unknown[] }) => issues.length === 0 };
+
+/** 45 days cover the 6 weeks that a month view shows at most. */
+export const calendarSchema = z
+  .object({ from: dateTimeField, to: dateTimeField })
+  .refine(({ from, to }) => to > from, { ...bothValid, path: ['to'], message: 'The end must be after the start.' })
+  .refine(({ from, to }) => to.getTime() - from.getTime() <= 45 * DAY, {
+    ...bothValid,
+    path: ['to'],
+    message: 'Use a period of at most 45 days.',
+  });
+
+export type CalendarQuery = z.infer<typeof calendarSchema>;
+
 export const feedbackSchema = z.strictObject({
   rating: z.int('Choose a rating from 1 to 5.').min(1, 'Choose a rating from 1 to 5.').max(5, 'Choose a rating from 1 to 5.'),
   comment: requiredText(5000, 'Enter a comment.'),

@@ -15,7 +15,7 @@ import {
   toMeeting,
   type MeetingRow,
 } from './mapper.js';
-import type { CreateMeetingInput, FeedbackInput, ListMeetingsQuery, UpdateMeetingInput } from './schema.js';
+import type { CalendarQuery, CreateMeetingInput, FeedbackInput, ListMeetingsQuery, UpdateMeetingInput } from './schema.js';
 import type {
   ActivityChange,
   ActivityResponse,
@@ -58,6 +58,20 @@ export async function listMeetings(
     data: rows.map(toMeeting),
     pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
   };
+}
+
+/** The meetings that the user interviews in a period, ended ones included. The period is limited, so there are no pages. */
+export async function listCalendarMeetings(
+  db: PrismaClient,
+  user: SessionUser,
+  { from, to }: CalendarQuery,
+): Promise<MeetingResponse[]> {
+  const rows = await db.meeting.findMany({
+    where: { ...overlapping({ startAt: from, endAt: to }), interviewers: { some: { userId: user.id } } },
+    orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
+    include: meetingInclude,
+  });
+  return rows.map(toMeeting);
 }
 
 export async function getMeeting(db: PrismaClient, id: string): Promise<MeetingResponse> {

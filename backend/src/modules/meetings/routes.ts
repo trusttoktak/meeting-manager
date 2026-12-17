@@ -2,7 +2,7 @@ import express, { Router, type RequestHandler } from 'express';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { pathId } from '../../lib/params.js';
 import { currentUser, requirePermission } from '../../middleware/auth.js';
-import { createMeetingSchema, feedbackSchema, listMeetingsSchema, updateMeetingSchema } from './schema.js';
+import { calendarSchema, createMeetingSchema, feedbackSchema, listMeetingsSchema, updateMeetingSchema } from './schema.js';
 import {
   addFeedback,
   cancelMeeting,
@@ -13,6 +13,7 @@ import {
   getCalendarFile,
   getMeeting,
   listActivity,
+  listCalendarMeetings,
   listMeetings,
   updateMeeting,
 } from './service.js';
@@ -84,5 +85,13 @@ export function meetingRoutes(db: PrismaClient): Router {
     },
   );
 
+  return router;
+}
+
+export function calendarRoutes(db: PrismaClient): Router {
+  const router = Router();
+  router.get('/', requirePermission('meeting:read'), async (request, response) => {
+    response.json({ data: await listCalendarMeetings(db, currentUser(request), calendarSchema.parse(request.query)) });
+  });
   return router;
 }
