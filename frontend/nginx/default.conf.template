@@ -1,0 +1,39 @@
+server {
+  listen ${PORT};
+  root /usr/share/nginx/html;
+  # Keeps the port the visitor used, which is not always the one nginx listens on
+  absolute_redirect off;
+
+  gzip on;
+  gzip_types text/css application/javascript image/svg+xml;
+
+  # API_UPSTREAM has no trailing slash, so the path is passed on unchanged, including /api.
+  # Using a variable makes nginx look the name up again when the backend gets a new address,
+  # and lets nginx start before the backend does.
+  resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+  set $api_upstream ${API_UPSTREAM};
+
+  location /api/ {
+    proxy_pass $api_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+
+  # File names contain a hash of the content, so they never change.
+  # A missing one is a real 404: answering with the page would break the app in confusing ways.
+  location /assets/ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    try_files $uri =404;
+  }
+
+  # Every other path is a page of the app
+  location / {
+    try_files $uri /index.html;
+  }
+
+  location = /index.html {
+    add_header Cache-Control "no-store";
+  }
+}
