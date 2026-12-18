@@ -47,7 +47,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Clear the session cookie. Succeeds even without a session. */
+        /**
+         * Clear the session cookie. Succeeds even without a session.
+         * @description No request body. Send none, or the JSON `{}`. Any other body gets 400.
+         */
         post: operations["logout"];
         delete?: never;
         options?: never;
@@ -123,7 +126,7 @@ export interface paths {
         post?: never;
         /**
          * Delete for good, with its feedback and activity. The candidate is kept.
-         * @description Requires `meeting:delete`. Allowed for every status.
+         * @description Requires `meeting:delete`. Allowed for every status. No request body. Send none, or the JSON `{}`. Any other body gets 400.
          */
         delete: operations["deleteMeeting"];
         options?: never;
@@ -151,7 +154,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a meeting and keep it in History. No request body.
-         * @description Requires `meeting:cancel`. Rules R4 and R5.
+         * @description Requires `meeting:cancel`. Rules R4 and R5. Send no body, or the JSON `{}`. Any other body gets 400.
          */
         post: operations["cancelMeeting"];
         delete?: never;
@@ -941,6 +944,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["ValidationError"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -1091,6 +1095,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
@@ -1157,6 +1162,7 @@ export interface operations {
                     "application/json": components["schemas"]["Meeting"];
                 };
             };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
