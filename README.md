@@ -97,6 +97,7 @@ The brief left these open, so each was decided with a reason. The full list, in 
 - A meeting starts and ends on the same day, because the form has one date field.
 - No email is sent: no notifications, email verification or password reset. The `.ics` file stands in for invitations, and a recruiter must know whom they approve.
 - Logout clears the cookie but does not revoke a token copied before.
+- Two interviewers with the same name are told apart by email in the list and on the Remove button, but the chosen ones show only the name, and the busy message from the API names them only by name.
 - On the free plan the backend sleeps when idle (see the live demo note above).
 - `npm audit` reports 3 high findings in the backend. All come from `effect`, which only the Prisma CLI uses to read its config, and request data never reaches it. The only fix offered is going back to Prisma 6.
 
