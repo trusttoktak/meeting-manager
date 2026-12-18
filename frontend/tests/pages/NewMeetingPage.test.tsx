@@ -506,7 +506,9 @@ describe('the candidate of a booking (SPEC 4.3)', () => {
     });
     await userEvent.click(found);
     await waitFor(() => expect(router.state.location.search).toBe(`?candidateId=${ivy.id}`));
-    await waitFor(() => expect(choice('Candidate Name')).toHaveValue('Ivy'));
+    // The form of her next round, which knows her email once it has loaded her. Until then React may still show the form
+    // where her name was typed, which would ask before going to another page.
+    await waitFor(() => expect(field('Candidate Email')).toHaveValue('ivy@example.com'));
     await act(() => router.navigate('/meetings/new'));
     await waitFor(() => expect(choice('Candidate Name')).toHaveValue(''));
     await userEvent.type(choice('Candidate Name'), 'Nina');
