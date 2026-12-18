@@ -1,5 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { Alert, Button, Flex, Tabs, theme, Typography } from 'antd';
+import { useState } from 'react';
 import { Navigate } from 'react-router';
 import { errorMessage, WAKING_MESSAGE } from '../api/errors';
 import { LinkButton } from '../components/LinkButton';
@@ -39,6 +40,10 @@ function Dashboard() {
   const { data, error, failureReason, isFetching, isPlaceholderData, refetch } = meetings;
   // Without data, PageStatus tells about the wait and the error.
   const waking = useWaking(isFetching && data !== undefined, failureReason);
+  // Whether the list in view came from filters. An empty list that is kept while the next one loads still says what it
+  // said, as SPEC 4.2 keeps the list.
+  const [isShownFiltered, setIsShownFiltered] = useState(isFiltered);
+  if (data && !isPlaceholderData && isShownFiltered !== isFiltered) setIsShownFiltered(isFiltered);
 
   if (data && !isPlaceholderData && data.data.length === 0 && data.pagination.totalPages > 0) {
     return <Navigate to={{ search: toSearch({ ...filters, page: data.pagination.totalPages }) }} replace />;
@@ -58,7 +63,12 @@ function Dashboard() {
   const status = (
     <>
       {waking && <Alert role="none" showIcon type="info" title={WAKING_MESSAGE} style={{ marginBottom: 12 }} />}
-      {isEmpty && <NoMeetings view={filters.view} isFiltered={isFiltered} onClear={clearAll} />}
+      {isEmpty && (
+        // Like the list: a screen reader is told that it is about to change.
+        <div aria-busy={isPlaceholderData}>
+          <NoMeetings view={filters.view} isFiltered={isPlaceholderData ? isShownFiltered : isFiltered} onClear={clearAll} />
+        </div>
+      )}
     </>
   );
 

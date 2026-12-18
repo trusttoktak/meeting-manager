@@ -214,6 +214,20 @@ describe('pages of the dashboard (SPEC 4.2)', () => {
     expect(router.state.historyAction).toBe('REPLACE');
   });
 
+  it('does not say that there are no meetings while the last page loads after a number that is too high', async () => {
+    // The page past the end is answered, the last page waits.
+    let asked = 0;
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => { answer = resolve; });
+    server.use(http.get('/api/meetings', async () => { if ((asked += 1) === 2) await gate; }));
+    openAs('recruiter', '/?mine=false&page=9');
+    await waitFor(() => expect(asked).toBe(2));
+    expect(screen.getByRole('region', { name: 'Loading' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'No upcoming meetings' })).not.toBeInTheDocument();
+    answer();
+    await waitFor(() => expect(headings()).toHaveLength(3));
+  });
+
   it('has no page buttons when everything fits on one page', async () => {
     openAs('dan');
     await waitFor(() => expect(headings()).toHaveLength(4));
@@ -291,6 +305,72 @@ describe('loading the dashboard (SPEC 4, every page)', () => {
     answer();
     await waitFor(() => expect(headings()).toHaveLength(3));
     expect(screen.getByRole('list', { name: 'Meetings' })).toHaveAttribute('aria-busy', 'false');
+  });
+
+  /** Holds the next answer of the list until it is let go */
+  function holdNextList() {
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => { answer = resolve; });
+    const held = { asked: false, answer };
+    server.use(http.get('/api/meetings', async () => { held.asked = true; await gate; }, { once: true }));
+    return held;
+  }
+
+  /** The icon that turns in the search field. Hidden from screen readers, which have aria-busy of the list instead. */
+  const turning = () => screen.queryByLabelText('loading');
+
+  /** Whether a screen reader is told that what the message says is about to change */
+  const busyOf = (title: string) => screen.getByRole('heading', { name: title, level: 2 }).closest('[aria-busy]')?.getAttribute('aria-busy');
+
+  const expectKeptEmpty = () => {
+    expect(busyOf('No meetings match your search')).toBe('true');
+    expect(screen.queryByRole('region', { name: 'Loading' })).not.toBeInTheDocument();
+    expect(turning()).toBeInTheDocument();
+  };
+
+  it('keeps a search that found nothing in view while the next one loads, with the search field turning (SPEC 4.2)', async () => {
+    openAs('recruiter');
+    await firstCard('Hiro – Backend Engineer');
+    await userEvent.type(search(), 'nobody');
+    expect(await screen.findByRole('heading', { name: 'No meetings match your search', level: 2 })).toBeInTheDocument();
+    expect(turning()).not.toBeInTheDocument();
+    const held = holdNextList();
+    await userEvent.type(search(), ' else');
+    await waitFor(() => expect(held.asked).toBe(true));
+    expectKeptEmpty();
+    held.answer();
+    await waitFor(() => expect(turning()).not.toBeInTheDocument());
+    expect(busyOf('No meetings match your search')).toBe('false');
+  });
+
+  it('keeps saying that there are no meetings, not that a search found none, while the list of everyone loads', async () => {
+    // An interviewer without meetings of their own
+    for (const meeting of db.meetings) meeting.interviewerIds = meeting.interviewerIds.filter((id) => id !== ids.ploy);
+    signInAs(ids.ploy);
+    renderApp('/');
+    expect(await screen.findByRole('heading', { name: 'No upcoming meetings', level: 2 })).toBeInTheDocument();
+    const held = holdNextList();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'My interviews only' }));
+    await waitFor(() => expect(held.asked).toBe(true));
+    expect(busyOf('No upcoming meetings')).toBe('true');
+    expect(screen.queryByRole('heading', { name: 'No meetings match your search' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Loading' })).not.toBeInTheDocument();
+    expect(turning()).toBeInTheDocument();
+    held.answer();
+    await firstCard('Hiro – Backend Engineer');
+  });
+
+  it('keeps saying that the search found nothing while the list without it loads', async () => {
+    openAs('recruiter', '/?q=nobody');
+    expect(await screen.findByRole('heading', { name: 'No meetings match your search', level: 2 })).toBeInTheDocument();
+    const held = holdNextList();
+    await userEvent.clear(search());
+    await waitFor(() => expect(held.asked).toBe(true));
+    expectKeptEmpty();
+    expect(screen.queryByRole('heading', { name: 'No upcoming meetings' })).not.toBeInTheDocument();
+    held.answer();
+    await firstCard('Hiro – Backend Engineer');
+    expect(turning()).not.toBeInTheDocument();
   });
 
   it('explains a long wait for the next page, with the list still in view (SPEC 10)', async () => {
