@@ -259,7 +259,7 @@ The server checks every request against this table and reads the person's role a
 ![Interviewers with Available and Busy](guide/09-busy.png)
 
 - Each meeting can have several interviewers, or none yet, because HR often books the candidate before knowing who will interview.
-- Once the date and times are filled in, each interviewer in the list shows **Available** or **Busy**. Busy people cannot be picked.
+- Once the date and times are filled in, each interviewer in the list shows **Available** or **Busy**. Busy people cannot be picked. While the app checks who is free, each one shows **Checking** and no one new can be picked.
 - A candidate cannot have two meetings at the same time, and neither can an interviewer. If someone else books the same time while you fill in the form, saving tells you who is busy: "This candidate already has a meeting at this time." or "Some interviewers are busy at this time."
 - The database itself refuses overlapping meetings, so two bookings sent at the same moment cannot both get through.
 
