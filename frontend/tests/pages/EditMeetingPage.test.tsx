@@ -166,7 +166,7 @@ describe('editing a meeting (SPEC 4.3)', () => {
     const bodies = recordChanges();
     await open();
     expect(await screen.findByTitle('Mia (disabled)')).toHaveTextContent('Mia · Disabled');
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Mia' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Mia · mia@example.com' }));
     await userEvent.click(submitButton());
     expect(await screen.findByText('Changes saved')).toBeInTheDocument();
     expect(bodies).toEqual([{ interviewerIds: [ids.dan] }]);

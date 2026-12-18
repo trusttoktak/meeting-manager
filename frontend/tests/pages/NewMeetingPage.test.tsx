@@ -766,6 +766,25 @@ describe('interviewers and time (SPEC 4.3)', () => {
     expect(screen.getByTitle('Ploy')).toBeInTheDocument();
   });
 
+  it('names the Remove buttons of two chosen interviewers with the same name apart by their email, and takes out the right one (SPEC 4.3)', async () => {
+    const dan = db.users.find(({ id }) => id === ids.dan);
+    if (!dan) throw new Error('No Dan');
+    db.users.push({ ...dan, id: 'other-dan', email: 'dan.k@example.com' });
+    const bodies = recordBookings();
+    await open();
+    await fillNewCandidate();
+    await fillMeeting();
+    await pick('Interviewers', 'Dan · dan@example.com · Available');
+    await pick('Interviewers', 'Dan · dan.k@example.com · Available');
+    expect(screen.getAllByTitle('Dan')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Dan · dan.k@example.com' }));
+    expect(screen.getAllByTitle('Dan')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Remove Dan · dan@example.com' })).toBeInTheDocument();
+    await userEvent.click(submitButton());
+    expect(await screen.findByText('Meeting booked')).toBeInTheDocument();
+    expect(bodies).toEqual([expect.objectContaining({ interviewerIds: [ids.dan] })]);
+  });
+
   it('warns at the name when a chosen interviewer is busy at a new time', async () => {
     await open();
     await setWhen({ Date: 'Dec 18, 2026', Start: '1:00 PM', End: '2:00 PM' });
@@ -774,7 +793,7 @@ describe('interviewers and time (SPEC 4.3)', () => {
     await setWhen({ Start: '10:00 AM', End: '11:00 AM' });
     expect(await screen.findByTitle('Dan is busy at this time')).toHaveTextContent('Dan · Busy');
     // It can still be taken out.
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Dan' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Dan · dan@example.com' }));
     expect(screen.queryByTitle('Dan is busy at this time')).not.toBeInTheDocument();
   });
 
@@ -843,7 +862,7 @@ describe('interviewers and time (SPEC 4.3)', () => {
     expect(errorOf(field('Start'))).toContain('Mia is busy at this time.');
     // The list knows it now as well.
     expect(await screen.findByTitle('Dan is busy at this time')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Dan' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Dan · dan@example.com' }));
     expect(errorOf(field('Start'))).toBe('');
   });
 

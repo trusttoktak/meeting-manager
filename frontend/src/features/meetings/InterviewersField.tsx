@@ -93,12 +93,14 @@ export function InterviewersField({ period, meeting }: InterviewersFieldProps) {
                   const person = people.get(String(value));
                   const name = person?.name ?? '…';
                   const note = person?.isDisabled ? 'Disabled' : person?.isBusy ? 'Busy' : null;
+                  // Names can be the same, as in the list, which shows the email for that (SPEC 4.3).
+                  const who = person ? `${name} · ${person.email}` : name;
                   return (
                     <Tag
                       title={person?.isDisabled ? `${name} (disabled)` : person?.isBusy ? `${name} is busy at this time` : name}
                       color={person?.isBusy ? 'warning' : undefined}
                       icon={person?.isBusy && <ExclamationCircleFilled aria-hidden />}
-                      closable={{ closeIcon: <CloseOutlined style={removeStyle} />, 'aria-label': `Remove ${name}` }}
+                      closable={{ closeIcon: <CloseOutlined style={removeStyle} />, 'aria-label': `Remove ${who}` }}
                       onClose={onClose}
                       // Otherwise the list opens when someone is taken out.
                       onMouseDown={(event) => event.preventDefault()}
