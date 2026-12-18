@@ -128,13 +128,16 @@ describe('PATCH /api/users/:id', () => {
   const statusOf = async ({ id }: User) => (await db.user.findUniqueOrThrow({ where: { id } })).status;
 
   it('approves a request, after which the person can use the app', async () => {
-    const session = () => request(app).get('/api/auth/me').set('Cookie', cookieFor(nok));
-    await session().expect(401);
+    const session = async () => {
+      const response = await request(app).get('/api/auth/me').set('Cookie', cookieFor(nok)).expect(200);
+      return (response.body as { user: { id: string } | null }).user;
+    };
+    expect(await session()).toBeNull();
 
     const response = await patch(nok.id, { status: 'ACTIVE' });
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ ...toResponse(nok), status: 'ACTIVE' });
-    await session().expect(200);
+    expect((await session())?.id).toBe(nok.id);
   });
 
   it.each(['PENDING', 'ACTIVE'] as const)('rejects or disables a %s account and enables it again', async (status) => {

@@ -4,11 +4,13 @@ import { hashPassword, verifyPassword } from '../../lib/password.js';
 import { ROLE_PERMISSIONS } from '../../lib/permissions.js';
 import { isUniqueViolation } from '../../lib/transaction.js';
 import type { LoginInput, RegisterInput } from './schema.js';
-import type { RegisterResponse, Session, SessionUser } from './types.js';
+import type { NoSession, RegisterResponse, Session, SessionUser } from './types.js';
 
 export function toSession({ id, name, email, role }: SessionUser): Session {
   return { user: { id, name, email, role }, permissions: ROLE_PERMISSIONS[role] };
 }
+
+export const NO_SESSION: NoSession = { user: null, permissions: [] };
 
 /** Compared against when the email is unknown, so that the answer takes as long as for a wrong password. */
 const unknownUserHash = hashPassword('no account has this password');

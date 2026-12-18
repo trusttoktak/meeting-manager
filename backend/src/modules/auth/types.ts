@@ -8,6 +8,12 @@ export interface Session {
   permissions: readonly Permission[];
 }
 
+/** What `GET /auth/me` answers without a session that works. */
+export interface NoSession {
+  user: null;
+  permissions: readonly [];
+}
+
 export interface RegisterResponse {
   status: 'PENDING';
 }

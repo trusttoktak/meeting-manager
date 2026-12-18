@@ -12,17 +12,29 @@ declare module 'express-serve-static-core' {
   }
 }
 
-/** Loads the user on every request, so that a new role or a closed account takes effect at once (R10). */
+/**
+ * The user of the session cookie, read from the database so that a new role or a closed account takes effect at once (R10).
+ * `null` when the cookie is missing, broken, expired or forged, or the account is gone or not `ACTIVE`.
+ */
+export async function findSessionUser(
+  db: PrismaClient,
+  secret: string,
+  cookieHeader: string | undefined,
+): Promise<SessionUser | null> {
+  const token = readSessionCookie(cookieHeader);
+  const id = token ? readSessionToken(token, secret) : null;
+  if (!id) return null;
+
+  return db.user.findUnique({
+    where: { id, status: 'ACTIVE' },
+    select: { id: true, name: true, email: true, role: true },
+  });
+}
+
+/** Answers 401 without a session that works. */
 export function authenticate(db: PrismaClient, secret: string): RequestHandler {
   return async (request, _response, next) => {
-    const token = readSessionCookie(request.headers.cookie);
-    const id = token ? readSessionToken(token, secret) : null;
-    if (!id) throw unauthenticated();
-
-    const user = await db.user.findUnique({
-      where: { id, status: 'ACTIVE' },
-      select: { id: true, name: true, email: true, role: true },
-    });
+    const user = await findSessionUser(db, secret, request.headers.cookie);
     if (!user) throw unauthenticated();
 
     request.user = user;

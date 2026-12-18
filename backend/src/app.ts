@@ -5,7 +5,7 @@ import type { Env } from './lib/env.js';
 import { AppError, notFound } from './lib/errors.js';
 import { authenticate } from './middleware/auth.js';
 import { errorHandler } from './middleware/error-handler.js';
-import { authRoutes, publicAuthRoutes } from './modules/auth/routes.js';
+import { publicAuthRoutes } from './modules/auth/routes.js';
 import { candidateRoutes } from './modules/candidates/routes.js';
 import { calendarRoutes, meetingRoutes } from './modules/meetings/routes.js';
 import { interviewerRoutes, userRoutes } from './modules/users/routes.js';
@@ -31,7 +31,6 @@ export function createApp(db: PrismaClient, config: AppConfig): Express {
 
   // Everything below needs a session, including paths that do not exist.
   api.use(authenticate(db, config.JWT_SECRET));
-  api.use('/auth', authRoutes());
   api.use('/meetings', meetingRoutes(db));
   api.use('/calendar', calendarRoutes(db));
   api.use('/candidates', candidateRoutes(db));

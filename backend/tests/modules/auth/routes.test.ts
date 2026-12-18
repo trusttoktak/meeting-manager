@@ -276,6 +276,21 @@ it('counts login and register separately, and checks the limit before the body',
 });
 
 describe('GET /api/auth/me', () => {
+  const NO_SESSION = { user: null, permissions: [] };
+  const userOf = (response: request.Response) => (response.body as { user: { id: string } | null }).user;
+
+  /** A missing, broken, expired or forged session of the user with this id. */
+  const brokenSessions = (id: string) => [
+    undefined,
+    'session=',
+    'session=garbage',
+    `session=${jwt.sign({}, TEST_SECRET, { subject: id, expiresIn: -1 })}`,
+    `session=${jwt.sign({}, 'another-secret-that-is-long-enough!', { subject: id, expiresIn: '8h' })}`,
+    `session=${jwt.sign({}, '', { subject: id, expiresIn: '8h', algorithm: 'none' })}`,
+    `session=${jwt.sign({}, TEST_SECRET, { expiresIn: '8h' })}`,
+    `session=${jwt.sign({}, TEST_SECRET, { subject: 'not-a-uuid', expiresIn: '8h' })}`,
+  ];
+
   it('R7: returns the user and the permissions of the role', async () => {
     const recruiter = await createUser(db, 'Rin', { email: 'rin@example.com', role: 'RECRUITER' });
     const response = await me(cookieFor(recruiter));
@@ -285,51 +300,84 @@ describe('GET /api/auth/me', () => {
       permissions: expect.arrayContaining(['meeting:create', 'user:manage']) as string[],
     });
 
-    const interviewer = await me(cookieFor(await createUser(db, 'Dan')));
-    expect((interviewer.body as { permissions: string[] }).permissions).not.toContain('meeting:create');
+    const dan = await createUser(db, 'Dan');
+    const interviewer = await me(cookieFor(dan));
+    expect(userOf(interviewer)?.id).toBe(dan.id);
+    const { permissions } = interviewer.body as { permissions: string[] };
+    expect(permissions).toContain('feedback:create');
+    expect(permissions).not.toContain('meeting:create');
+  });
+
+  it('R7: shows a new role on the next request of the same session', async () => {
+    const user = await createUser(db, 'Mia', { role: 'RECRUITER' });
+    const cookie = cookieFor(user);
+    const permissionsOf = (response: request.Response) => (response.body as { permissions: string[] }).permissions;
+    expect(permissionsOf(await me(cookie))).toContain('meeting:create');
+
+    await db.user.update({ where: { id: user.id }, data: { role: 'INTERVIEWER' } });
+    const response = await me(cookie);
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ user: { id: user.id, role: 'INTERVIEWER' } });
+    expect(permissionsOf(response)).toContain('feedback:create');
+    expect(permissionsOf(response)).not.toContain('meeting:create');
   });
 
   it('finds the session among other cookies', async () => {
     const user = await createUser(db);
-    await me(`theme=dark; ${cookieFor(user)}; other=session=x`).expect(200);
+    const response = await me(`theme=dark; ${cookieFor(user)}; other=session=x`);
+    expect(response.status).toBe(200);
+    expect(userOf(response)?.id).toBe(user.id);
   });
 
-  it('answers 401 to a missing, broken, expired or forged session', async () => {
+  it('answers 200 with no user to a missing, broken, expired or forged session, and leaves the cookie alone', async () => {
     const { id } = await createUser(db);
-    const cookies = [
-      undefined,
-      'session=',
-      'session=garbage',
-      `session=${jwt.sign({}, TEST_SECRET, { subject: id, expiresIn: -1 })}`,
-      `session=${jwt.sign({}, 'another-secret-that-is-long-enough!', { subject: id, expiresIn: '8h' })}`,
-      `session=${jwt.sign({}, '', { subject: id, expiresIn: '8h', algorithm: 'none' })}`,
-      `session=${jwt.sign({}, TEST_SECRET, { expiresIn: '8h' })}`,
-      `session=${jwt.sign({}, TEST_SECRET, { subject: 'not-a-uuid', expiresIn: '8h' })}`,
-    ];
-    for (const cookie of cookies) {
+    for (const cookie of brokenSessions(id)) {
       const response = await me(cookie);
-      expect(response.status, cookie).toBe(401);
-      expect(response.body).toEqual(UNAUTHENTICATED);
+      expect(response.status, cookie).toBe(200);
+      expect(response.body, cookie).toEqual(NO_SESSION);
+      expect(response.headers['set-cookie'], cookie).toBeUndefined();
+    }
+  });
+
+  it('leaves every other path at 401 for the same sessions, including paths that do not exist', async () => {
+    const { id } = await createUser(db);
+    const app = createTestApp(db);
+    const calls = [
+      ['get', '/api/meetings'],
+      ['post', '/api/auth/me'],
+      ['get', '/api/auth/nope'],
+      ['get', '/api/nope'],
+    ] as const;
+    for (const cookie of brokenSessions(id)) {
+      for (const [method, path] of calls) {
+        const call = request(app)[method](path);
+        const response = await (cookie === undefined ? call : call.set('Cookie', cookie));
+        expect(response.status, `${method} ${path} ${cookie}`).toBe(401);
+        expect(response.body).toEqual(UNAUTHENTICATED);
+      }
     }
   });
 
   it.each(['DISABLED', 'PENDING'] as const)(
-    'R10: answers 401 on the next request once the account is %s',
+    'R10: answers 200 with no user on the next request once the account is %s, and 401 everywhere else',
     async (status) => {
       const user = await createUser(db);
       const cookie = cookieFor(user);
-      await me(cookie).expect(200);
+      expect(userOf(await me(cookie))?.id).toBe(user.id);
       await db.user.update({ where: { id: user.id }, data: { status } });
       const response = await me(cookie);
-      expect(response.status).toBe(401);
-      expect(response.body).toEqual(UNAUTHENTICATED);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual(NO_SESSION);
+      await request(createTestApp(db)).get('/api/meetings').set('Cookie', cookie).expect(401);
     },
   );
 
-  it('answers 401 when the account no longer exists', async () => {
+  it('answers 200 with no user when the account no longer exists', async () => {
     const user = await createUser(db);
     await db.user.delete({ where: { id: user.id } });
-    await me(cookieFor(user)).expect(401);
+    const response = await me(cookieFor(user));
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(NO_SESSION);
   });
 });
 

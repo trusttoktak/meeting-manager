@@ -77,7 +77,7 @@ Each start restores the role, status and password of these five accounts. The sa
 
 ## API
 
-Every path starts with `/api` and uses JSON. Login sets a session cookie (`HttpOnly`, 8 hours). Every endpoint needs a session except register, login, logout and health. Permissions come from the role table in SPEC section 5.
+Every path starts with `/api` and uses JSON. Login sets a session cookie (`HttpOnly`, 8 hours). Every endpoint needs a session and answers 401 without one, except register, login, logout, me and health. `GET /auth/me` answers `{ "user": null, "permissions": [] }` when the session is missing or no longer works. Permissions come from the role table in SPEC section 5.
 
 | Area | Endpoints |
 |---|---|
