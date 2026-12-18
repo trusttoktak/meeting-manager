@@ -734,6 +734,36 @@ describe('interviewers and time (SPEC 4.3)', () => {
     expect(screen.queryByTitle(/^Dan( is busy at this time)?$/)).not.toBeInTheDocument();
   });
 
+  it('R8: says that it checks who is free at a new time, lets nobody new be chosen meanwhile, and keeps those chosen removable (SPEC 4.3)', async () => {
+    await open();
+    await setWhen({ Date: 'Dec 18, 2026', Start: '1:00 PM', End: '2:00 PM' });
+    await pick('Interviewers', 'Ploy · ploy@example.com · Available');
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => (answer = resolve));
+    let asked = false;
+    server.use(
+      http.get('/api/interviewers', async ({ request }) => {
+        if (!new URL(request.url).searchParams.has('startAt')) return;
+        asked = true;
+        await gate;
+      }),
+    );
+    // Dan and Mia meet Alice from 10 to 11.
+    await setWhen({ Start: '10:00 AM', End: '11:00 AM' });
+    await waitFor(() => expect(asked).toBe(true));
+    await userEvent.click(choice('Interviewers'));
+    await userEvent.click(await findOption('Dan · dan@example.com · Checking'));
+    expect(screen.queryByTitle(/^Dan( is busy at this time)?$/)).not.toBeInTheDocument();
+    // Taken out from the list, where a chosen one is ticked
+    await userEvent.click(await findOption('Ploy · ploy@example.com · Checking'));
+    await waitFor(() => expect(screen.queryByTitle('Ploy')).not.toBeInTheDocument());
+    answer();
+    await userEvent.click(await findOption('Dan · dan@example.com · Busy'));
+    expect(screen.queryByTitle(/^Dan( is busy at this time)?$/)).not.toBeInTheDocument();
+    await userEvent.click(await findOption('Ploy · ploy@example.com · Available'));
+    expect(screen.getByTitle('Ploy')).toBeInTheDocument();
+  });
+
   it('warns at the name when a chosen interviewer is busy at a new time', async () => {
     await open();
     await setWhen({ Date: 'Dec 18, 2026', Start: '1:00 PM', End: '2:00 PM' });

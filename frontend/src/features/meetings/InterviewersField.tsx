@@ -24,6 +24,8 @@ export function InterviewersField({ period, meeting }: InterviewersFieldProps) {
   const everyone = useInterviewers();
   const availability = useAvailability(period, meeting?.id);
   const waking = useWaking(everyone.isFetching || availability.isFetching, everyone.failureReason ?? availability.failureReason);
+  // Who is busy at the new time is not known yet, and a busy one cannot be chosen (SPEC 4.3).
+  const isChecking = period !== null && availability.isPending;
 
   const active = everyone.data?.data ?? [];
   // Someone whose account was disabled later is only known from the meeting, and may stay in it (SPEC 4.3).
@@ -36,7 +38,8 @@ export function InterviewersField({ period, meeting }: InterviewersFieldProps) {
         name,
         email,
         isBusy: freeById.get(id) === false,
-        status: freeById.has(id) ? (freeById.get(id) ? 'Available' : 'Busy') : null,
+        // Said, as nobody new can be chosen meanwhile
+        status: freeById.has(id) ? (freeById.get(id) ? 'Available' : 'Busy') : isChecking ? 'Checking' : null,
         isDisabled: everyone.data !== undefined && !active.some((person) => person.id === id),
       },
     ]),
@@ -59,27 +62,27 @@ export function InterviewersField({ period, meeting }: InterviewersFieldProps) {
             label: [name, email, ...(isDisabled ? ['Disabled'] : status ? [status] : [])].join(' · '),
             searchText: `${name} ${email}`.toLowerCase(),
             // A disabled option could not be taken out again.
-            disabled: isBusy && !chosen.includes(value),
+            disabled: (isBusy || isChecking) && !chosen.includes(value),
           }));
           return (
             <Form.Item name="interviewerIds" label="Interviewers" extra={!waking && retry}>
               <Select
                 mode="multiple"
                 maxCount={MAX_INTERVIEWERS}
-                loading={everyone.isPending}
+                loading={everyone.isPending || isChecking}
                 options={options}
                 showSearch={{ filterOption: (text, option) => option?.searchText.includes(text.trim().toLowerCase()) ?? false }}
                 optionRender={({ value }) => {
                   const person = people.get(String(value));
                   if (!person) return null;
-                  const { name, email, status, isBusy, isDisabled } = person;
+                  const { name, email, status, isDisabled } = person;
                   return (
                     <Flex justify="space-between" align="center" gap="small">
                       <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                         {name} · {email}
                       </span>
                       {(isDisabled || status) && (
-                        <Tag variant="outlined" color={isDisabled || isBusy ? undefined : 'success'} style={{ margin: 0 }}>
+                        <Tag variant="outlined" color={!isDisabled && status === 'Available' ? 'success' : undefined} style={{ margin: 0 }}>
                           {isDisabled ? 'Disabled' : status}
                         </Tag>
                       )}

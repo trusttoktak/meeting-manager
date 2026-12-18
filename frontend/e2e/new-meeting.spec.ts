@@ -73,7 +73,8 @@ test(
         await typeWhen(page, 'Start', start);
         await typeWhen(page, 'End', end);
         await pick(page, 'Meeting Type', 'Onsite');
-        await pick(page, 'Interviewers', new RegExp(`^${interviewer.name}`), interviewer.name);
+        // Nobody new can be chosen while it is checked who is free at that time (SPEC 4.3).
+        await pick(page, 'Interviewers', new RegExp(`^${escapeRegExp(interviewer.name)} · .* · Available$`), interviewer.name);
         await page.keyboard.press('Escape');
         await expect(page.getByRole('alert')).toHaveCount(0);
       },
