@@ -110,14 +110,21 @@ paths:
     get:
       tags: [Auth]
       operationId: getSession
-      summary: Current user and permissions
+      summary: Current user and permissions, or no user when there is no session
+      description: |
+        Works without a session, so that the app can ask before login without a 401 in the browser console.
+        A missing, invalid or expired session cookie, or one of an account that is not `ACTIVE`, gives `user: null`
+        and no permissions. Every other path that needs a session still answers 401.
+      security: []
       responses:
         '200':
-          description: Current session
+          description: The current session, or none
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Session' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Session'
+                  - $ref: '#/components/schemas/NoSession'
         '500': { $ref: '#/components/responses/InternalError' }
 
   /meetings:
@@ -847,6 +854,14 @@ components:
         permissions:
           type: array
           items: { $ref: '#/components/schemas/Permission' }
+
+    NoSession:
+      type: object
+      additionalProperties: false
+      required: [user, permissions]
+      properties:
+        user: { type: 'null' }
+        permissions: { type: array, maxItems: 0, items: { $ref: '#/components/schemas/Permission' } }
 
     User:
       type: object
