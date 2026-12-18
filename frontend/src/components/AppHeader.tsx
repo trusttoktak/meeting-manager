@@ -1,13 +1,16 @@
 import { MenuOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Divider, Drawer, Flex, theme, Typography } from 'antd';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { errorMessage, WAKING_MESSAGE } from '../api/errors';
+import { Can } from '../features/auth/Can';
 import { UnconfirmedLogoutError, useLogout } from '../features/auth/session';
 import { useAuth } from '../features/auth/useAuth';
+import { useWaitingCount } from '../features/team/queries';
 import { useIsMobile } from '../theme/useMediaQuery';
 import { Logo } from './Logo';
 import { PageContainer } from './PageContainer';
+import { ScreenReaderText } from './ScreenReaderText';
 import { ThemeToggle } from './ThemeToggle';
 import { useWaking } from './useWaking';
 
@@ -19,12 +22,12 @@ export function AppHeader() {
   const waking = useWaking(logout.isPending);
   const [menuOpen, setMenuOpen] = useState(false);
   const height = isMobile ? 60 : 64;
-  // Candidates and the booking form are part of Meetings, as in the design.
-  const isCurrent = /^\/($|meetings\/|candidates\/)/.test(useLocation().pathname);
+  const { pathname } = useLocation();
+  const waitingCount = useWaitingCount();
 
-  const meetingsLink = (
+  const navLink = (to: string, isCurrent: boolean, children: ReactNode) => (
     <Link
-      to="/"
+      to={to}
       aria-current={isCurrent ? 'page' : undefined}
       onClick={() => setMenuOpen(false)}
       style={{
@@ -36,8 +39,29 @@ export function AppHeader() {
         fontWeight: isCurrent ? token.fontWeightStrong : 500,
       }}
     >
-      Meetings
+      {children}
     </Link>
+  );
+  const links = (
+    <Flex vertical={isMobile} gap={isMobile ? 0 : token.marginLG}>
+      {/* Candidates and the booking form are part of Meetings, as in the design. */}
+      {navLink('/', /^\/($|meetings\/|candidates\/)/.test(pathname), 'Meetings')}
+      <Can permission="user:manage">
+        {navLink(
+          '/team',
+          pathname === '/team',
+          waitingCount > 0 ? (
+            // "Team (1)" says less when it is read out.
+            <>
+              <span aria-hidden>Team ({waitingCount})</span>
+              <ScreenReaderText>Team, {waitingCount} waiting for approval</ScreenReaderText>
+            </>
+          ) : (
+            'Team'
+          ),
+        )}
+      </Can>
+    </Flex>
   );
   const logoutButton = (
     <Button
@@ -97,7 +121,7 @@ export function AppHeader() {
         ) : (
           <>
             <nav aria-label="Main" style={{ marginLeft: token.margin }}>
-              {meetingsLink}
+              {links}
             </nav>
             <Flex align="center" gap="small" style={{ marginLeft: 'auto', minWidth: 0 }}>
               <ThemeToggle />
@@ -134,7 +158,7 @@ export function AppHeader() {
             {user.email}
           </Typography.Text>
           <Divider size="small" />
-          <nav aria-label="Main">{meetingsLink}</nav>
+          <nav aria-label="Main">{links}</nav>
           <Divider size="small" />
           <ThemeToggle withText />
           <Flex vertical gap="small" style={{ marginTop: token.marginXS }}>
