@@ -1,11 +1,12 @@
 import { useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { request } from '../../api/client';
 import { ApiError } from '../../api/errors';
-import type { LoginInput, Session } from '../../api/types';
+import type { LoginInput, RegisterInput, Session } from '../../api/types';
 import type { SessionState } from './types';
 
 const sessionKey = ['session'];
 export const loginKey = ['login'];
+export const registerKey = ['register'];
 
 /** The logout got no usable answer, and neither did the question whether the user is still logged in. */
 export class UnconfirmedLogoutError extends Error {
@@ -94,6 +95,15 @@ export function useLogin() {
     /** Since the session changed. Whatever happened before that no longer matters. */
     hasTried: latest !== undefined,
   };
+}
+
+export function useRegister() {
+  return useMutation({
+    mutationKey: registerKey,
+    mutationFn: (body: RegisterInput) => request('post', '/auth/register', { body }),
+    // Gone from memory once nothing shows it, because it holds the password
+    gcTime: 0,
+  });
 }
 
 export function useLogout() {

@@ -9,12 +9,14 @@ import { EditMeetingPage } from './pages/EditMeetingPage';
 import { LoginPage } from './pages/LoginPage';
 import { NewMeetingPage } from './pages/NewMeetingPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { SignUpPage } from './pages/SignUpPage';
 
 export const routes: RouteObject[] = [
   {
     errorElement: <CrashPage />,
     children: [
       { path: '/login', element: <LoginPage /> },
+      { path: '/signup', element: <SignUpPage /> },
       {
         element: <RequireAuth />,
         children: [

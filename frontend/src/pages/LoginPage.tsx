@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Card, Flex, Form, Input, theme, Typography } from 'antd';
-import { Navigate } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { ApiError, errorMessage, isWakingError, WAKING_MESSAGE } from '../api/errors';
 import type { LoginInput } from '../api/types';
 import { Logo } from '../components/Logo';
@@ -83,6 +83,9 @@ export function LoginPage() {
             {waking && WAKING_MESSAGE}
           </Typography.Text>
         </Form>
+        <Typography.Paragraph type="secondary" style={{ margin: `${token.marginLG}px 0 0`, textAlign: 'center' }}>
+          No account? <Link to="/signup">Sign up</Link>
+        </Typography.Paragraph>
       </Card>
     </StandalonePage>
   );
