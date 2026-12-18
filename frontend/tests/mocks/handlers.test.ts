@@ -27,13 +27,15 @@ const list = (query: { view?: 'upcoming' | 'history'; mine?: boolean; q?: string
 describe('mock auth', () => {
   it('logs in, reports the permissions of SPEC 5, and logs out', async () => {
     signInAs(null);
-    await expect(request('get', '/auth/me')).rejects.toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
+    await expect(request('get', '/auth/me')).resolves.toEqual({ user: null, permissions: [] });
     await request('post', '/auth/login', { body: { email: 'DAN@example.com', password: MOCK_PASSWORD } });
     const session = await request('get', '/auth/me');
     expect(session.user).toMatchObject({ name: 'Dan', role: 'INTERVIEWER' });
     expect([...session.permissions].sort()).toEqual(['candidate:read', 'candidate:update-notes', 'feedback:create', 'meeting:read']);
     await request('post', '/auth/logout');
-    await expect(request('get', '/auth/me')).rejects.toMatchObject({ status: 401 });
+    await expect(request('get', '/auth/me')).resolves.toEqual({ user: null, permissions: [] });
+    // Other paths still need a session
+    await expect(list()).rejects.toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
   });
 
   it.each([
@@ -242,7 +244,8 @@ describe('mock candidates and people', () => {
   it('R10: disabling an account ends its session on the next request', async () => {
     await request('patch', '/users/{id}', { path: { id: ids.dan }, body: { status: 'DISABLED' } });
     signInAs(ids.dan);
-    await expect(request('get', '/auth/me')).rejects.toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
+    await expect(request('get', '/auth/me')).resolves.toEqual({ user: null, permissions: [] });
+    await expect(list()).rejects.toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
     await expect(request('post', '/auth/login', { body: { email: 'dan@example.com', password: MOCK_PASSWORD } })).rejects.toMatchObject({ status: 403, code: 'ACCOUNT_DISABLED' });
   });
 

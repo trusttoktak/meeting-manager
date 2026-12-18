@@ -62,7 +62,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Current user and permissions */
+        /**
+         * Current user and permissions, or no user when there is no session
+         * @description Works without a session, so that the app can ask before login without a 401 in the browser console.
+         *     A missing, invalid or expired session cookie, or one of an account that is not `ACTIVE`, gives `user: null`
+         *     and no permissions. Every other path that needs a session still answers 401.
+         */
         get: operations["getSession"];
         put?: never;
         post?: never;
@@ -481,6 +486,10 @@ export interface components {
                 email: string;
                 role: components["schemas"]["Role"];
             };
+            permissions: components["schemas"]["Permission"][];
+        };
+        NoSession: {
+            user: null;
             permissions: components["schemas"]["Permission"][];
         };
         User: {
@@ -944,16 +953,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Current session */
+            /** @description The current session, or none */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Session"];
+                    "application/json": components["schemas"]["Session"] | components["schemas"]["NoSession"];
                 };
             };
-            401: components["responses"]["Unauthenticated"];
             500: components["responses"]["InternalError"];
         };
     };

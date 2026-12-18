@@ -18,11 +18,15 @@ export class UnconfirmedLogoutError extends Error {
 
 const isUnauthenticated = (error: unknown) => error instanceof ApiError && error.code === 'UNAUTHENTICATED';
 
+/**
+ * Null when nobody is logged in, which /auth/me says with `user: null` (SPEC 8). A server from before that change, such
+ * as during a deploy, says it with a 401: not being logged in is an answer, not a failure.
+ */
 async function fetchSession(signal?: AbortSignal): Promise<Session | null> {
   try {
-    return await request('get', '/auth/me', { signal });
+    const answer = await request('get', '/auth/me', { signal });
+    return answer.user === null ? null : answer;
   } catch (error) {
-    // Not being logged in is an answer, not a failure.
     if (isUnauthenticated(error)) return null;
     throw error;
   }

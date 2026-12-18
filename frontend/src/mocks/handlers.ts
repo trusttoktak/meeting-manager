@@ -1,7 +1,7 @@
 import { HttpResponse } from 'msw/http';
 import type { Candidate, CandidateUpdateInput, Interviewer, LoginInput, RegisterInput, Session, User, UserUpdateInput } from '../api/types';
 import { db, newId } from './db';
-import { invalid, MockError, open, permissions, secured } from './http';
+import { invalid, MockError, open, permissions, secured, withOrWithoutSession } from './http';
 import type { Context } from './types';
 import { byName, checkEmailIsFree, checkLength, checkPerson, find, isUpcoming, meetingHandlers, normalizeEmail, overlaps, toDetail } from './meetings';
 
@@ -119,7 +119,8 @@ export const handlers = [
   open('post', '/auth/register', register),
   open('post', '/auth/login', login),
   open('post', '/auth/logout', logout),
-  secured('get', '/auth/me', null, ({ user }) => toSession(user)),
+  // No session is an answer, not a 401 (SPEC 8)
+  withOrWithoutSession('get', '/auth/me', (user) => (user ? toSession(user) : { user: null, permissions: [] })),
   ...meetingHandlers,
   secured('get', '/candidates', 'candidate:read', searchCandidates),
   secured('get', '/candidates/{id}', 'candidate:read', ({ id }) => toDetail(find(db.candidates, id))),

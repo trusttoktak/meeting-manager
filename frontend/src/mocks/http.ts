@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http';
 import type { Method, Operation, PathWith, Result } from '../api/client';
-import type { ErrorBody, ErrorCode, Permission, Role } from '../api/types';
+import type { ErrorBody, ErrorCode, Permission, Role, User } from '../api/types';
 import { db } from './db';
 import type { Context, Details } from './types';
 
@@ -67,6 +67,22 @@ export function open<M extends Method, P extends PathWith<M>>(method: M, path: P
   return http[method](route(path), ({ request }) => respond(() => handler({ body: bodyOf(request) })));
 }
 
+/** The user of the session, if the account is still ACTIVE (R10) */
+function userOf(cookies: Record<string, string>): User | undefined {
+  // The cookie keeps the session over a refresh. Node has no cookie jar, so tests rely on the db.
+  const userId = db.sessionUserId ?? cookies.session;
+  return db.users.find((item) => item.id === userId && item.status === 'ACTIVE');
+}
+
+/** For a path that answers with or without a session, such as /auth/me (SPEC 8) */
+export function withOrWithoutSession<M extends Method, P extends PathWith<M>>(
+  method: M,
+  path: P,
+  handler: (user: User | undefined) => Answer<M, P>,
+) {
+  return http[method](route(path), ({ cookies }) => respond(() => handler(userOf(cookies))));
+}
+
 export function secured<M extends Method, P extends PathWith<M>>(
   method: M,
   path: P,
@@ -75,9 +91,7 @@ export function secured<M extends Method, P extends PathWith<M>>(
 ) {
   return http[method](route(path), ({ request, params, cookies }) =>
     respond(() => {
-      // The cookie keeps the session over a refresh. Node has no cookie jar, so tests rely on the db.
-      const userId = db.sessionUserId ?? cookies.session;
-      const user = db.users.find((item) => item.id === userId && item.status === 'ACTIVE');
+      const user = userOf(cookies);
       if (!user) throw new MockError(401, 'UNAUTHENTICATED', 'Please log in.');
       const can = (wanted: Permission) => permissions[user.role].includes(wanted);
       if (permission && !can(permission)) throw forbidden();

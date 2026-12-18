@@ -13,6 +13,9 @@ afterEach(() => focusManager.setFocused(undefined));
 
 const comeBackToTheTab = () => act(() => focusManager.setFocused(true));
 
+/** How /auth/me says that nobody is logged in (SPEC 8): an answer, not a 401 in the console */
+const noSession = () => HttpResponse.json({ user: null, permissions: [] });
+
 /** Every page that is opened from now on */
 function pathsFrom(router: ReturnType<typeof renderApp>['router']) {
   const paths: string[] = [];
@@ -21,6 +24,58 @@ function pathsFrom(router: ReturnType<typeof renderApp>['router']) {
   });
   return paths;
 }
+
+describe('no session, as /auth/me says it (SPEC 8, R10)', () => {
+  it('opens Login for a visitor, without saying that a session expired', async () => {
+    server.use(http.get('/api/auth/me', noSession));
+    const { currentPath } = renderApp(PAGE);
+    await loginButton();
+    expect(currentPath()).toBe('/login');
+    expect(screen.queryByText('Your session has expired')).not.toBeInTheDocument();
+  });
+
+  it('also opens Login when /auth/me answers 401, as a server from before SPEC 8 changed does', async () => {
+    server.use(http.get('/api/auth/me', () => HttpResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'x' } }, { status: 401 })));
+    const { currentPath } = renderApp(PAGE);
+    await loginButton();
+    expect(currentPath()).toBe('/login');
+    expect(screen.queryByText('Your session has expired')).not.toBeInTheDocument();
+  });
+
+  it('counts a 401 from /auth/me as no session when checking a logout whose answer got lost', async () => {
+    signInAs(ids.recruiter);
+    renderApp(PAGE);
+    await logoutButton();
+    server.use(
+      http.post('/api/auth/logout', () => { signInAs(null); return HttpResponse.error(); }),
+      http.get('/api/auth/me', () => HttpResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'x' } }, { status: 401 })),
+    );
+    await userEvent.click(await logoutButton());
+    await loginButton();
+    expect(screen.queryByText('You may still be logged in')).not.toBeInTheDocument();
+    expect(screen.queryByText('Your session has expired')).not.toBeInTheDocument();
+  });
+
+  it('says that the session expired when /auth/me no longer finds the user', async () => {
+    signInAs(ids.recruiter);
+    const { currentPath } = renderApp(PAGE);
+    await logoutButton();
+    server.use(http.get('/api/auth/me', noSession));
+    comeBackToTheTab();
+    expect(await screen.findByText('Your session has expired')).toBeInTheDocument();
+    expect(currentPath()).toBe('/login');
+  });
+
+  it('says that the session expired when /auth/me answers 401 for a user who was logged in, as a server from before SPEC 8 changed does', async () => {
+    signInAs(ids.recruiter);
+    const { currentPath } = renderApp(PAGE);
+    await logoutButton();
+    server.use(http.get('/api/auth/me', () => HttpResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'x' } }, { status: 401 })));
+    comeBackToTheTab();
+    expect(await screen.findByText('Your session has expired')).toBeInTheDocument();
+    expect(currentPath()).toBe('/login');
+  });
+});
 
 describe('end of a session (SPEC 4, every page)', () => {
   it('sends the user to login with a message when a request finds the session expired', async () => {
@@ -76,7 +131,7 @@ describe('end of a session (SPEC 4, every page)', () => {
     server.use(http.get('/api/auth/me', async () => {
       asked = true;
       await late;
-      return HttpResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'x' } }, { status: 401 });
+      return noSession();
     }, { once: true }));
     act(() => focusManager.setFocused(true));
     await waitFor(() => expect(asked).toBe(true));
