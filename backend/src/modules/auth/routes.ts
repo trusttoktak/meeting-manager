@@ -3,6 +3,7 @@ import type { AppConfig } from '../../app.js';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { SESSION_COOKIE, createSessionToken, sessionCookieOptions } from '../../lib/session.js';
 import { findSessionUser } from '../../middleware/auth.js';
+import { noBody } from '../../middleware/no-body.js';
 import { limitAttempts } from '../../middleware/rate-limit.js';
 import { loginSchema, registerSchema } from './schema.js';
 import { NO_SESSION, login, register, toSession } from './service.js';
@@ -22,7 +23,7 @@ export function publicAuthRoutes(db: PrismaClient, config: AppConfig): Router {
     response.json(session);
   });
 
-  router.post('/logout', (_request, response) => {
+  router.post('/logout', noBody(), (_request, response) => {
     response.clearCookie(SESSION_COOKIE, cookieOptions).status(204).end();
   });
 

@@ -68,6 +68,14 @@ describe('every change to a meeting', () => {
     expect(await db.meeting.count()).toBe(1);
   });
 
+  it('checks the session and R7 before the body on the paths that take none', async () => {
+    const meeting = await meetingAt(24, 25, { interviewerIds: [dan.id] });
+    for (const [method, path] of [requests(meeting.id)[1], requests(meeting.id)[2]]) {
+      await request(app)[method](`/api/meetings/${path}`).send({ reason: 'x' }).expect(401);
+      expect(codeOf(await call(method, path, dan).send({ reason: 'x' })), `${method} ${path}`).toBe('FORBIDDEN');
+    }
+  });
+
   it('answers 404 to an unknown or malformed id, before looking at the body', async () => {
     for (const id of [UNKNOWN_ID, 'nope']) {
       for (const [method, path] of requests(id)) {
@@ -336,6 +344,29 @@ describe('POST /api/meetings/:id/cancel', () => {
     expect(codeOf(await cancel(ended.id).expect(409))).toBe('MEETING_ENDED');
     await cancel((await meetingAt(-1, 1)).id).expect(200);
   });
+
+  it('takes no body: {} cancels, and any field answers 400 like an unknown field anywhere else', async () => {
+    const [kept, cancelled] = [await meetingAt(24), await meetingAt(26)];
+    const unknownField = errorOf(await patch(kept.id, { reason: 'x' }).expect(400));
+
+    const response = await cancel(kept.id).send({ reason: 'x' });
+    expect(response.status).toBe(400);
+    expect(errorOf(response)).toEqual(unknownField);
+    expect(await db.meeting.findUniqueOrThrow({ where: { id: kept.id } })).toMatchObject({ status: 'PENDING' });
+    expect(await activities()).toEqual([]);
+
+    await cancel(cancelled.id).send({}).expect(200);
+  });
+
+  it('R4 and R5 come after a 400 about the body', async () => {
+    const cancelled = await meetingAt(24, 25, { status: 'CANCELLED' });
+    const ended = await meetingAt(-2, -1);
+    for (const meeting of [cancelled, ended]) {
+      const response = await cancel(meeting.id).send({ reason: 'x' });
+      expect(response.status).toBe(400);
+      expect(fieldsOf(response)).toEqual(['reason']);
+    }
+  });
 });
 
 describe('DELETE /api/meetings/:id', () => {
@@ -356,6 +387,19 @@ describe('DELETE /api/meetings/:id', () => {
     expect(await db.feedback.count()).toBe(0);
     expect(await activities()).toEqual([]);
     expect(await db.candidate.count()).toBe(1);
+  });
+
+  it('takes no body: {} deletes, and any field answers 400 like an unknown field anywhere else', async () => {
+    const [kept, deleted] = [await meetingAt(24), await meetingAt(26)];
+    const unknownField = errorOf(await patch(kept.id, { reason: 'x' }).expect(400));
+
+    const response = await call('delete', kept.id).send({ reason: 'x' });
+    expect(response.status).toBe(400);
+    expect(errorOf(response)).toEqual(unknownField);
+    expect(await db.meeting.count({ where: { id: kept.id } })).toBe(1);
+
+    await call('delete', deleted.id).send({}).expect(204);
+    expect(await db.meeting.count({ where: { id: deleted.id } })).toBe(0);
   });
 });
 

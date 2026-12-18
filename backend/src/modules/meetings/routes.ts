@@ -2,6 +2,7 @@ import express, { Router, type RequestHandler } from 'express';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { pathId } from '../../lib/params.js';
 import { currentUser, requirePermission } from '../../middleware/auth.js';
+import { noBody } from '../../middleware/no-body.js';
 import { calendarSchema, createMeetingSchema, feedbackSchema, listMeetingsSchema, updateMeetingSchema } from './schema.js';
 import {
   addFeedback,
@@ -64,11 +65,11 @@ export function meetingRoutes(db: PrismaClient): Router {
     },
   );
 
-  router.post('/:id/cancel', requirePermission('meeting:cancel'), async (request, response) => {
+  router.post('/:id/cancel', requirePermission('meeting:cancel'), meetingExists, noBody(), async (request, response) => {
     response.json(await cancelMeeting(db, currentUser(request), pathId(request)));
   });
 
-  router.delete('/:id', requirePermission('meeting:delete'), async (request, response) => {
+  router.delete('/:id', requirePermission('meeting:delete'), meetingExists, noBody(), async (request, response) => {
     await deleteMeeting(db, pathId(request));
     response.status(204).end();
   });

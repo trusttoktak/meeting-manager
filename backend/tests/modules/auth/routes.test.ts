@@ -393,4 +393,21 @@ describe('POST /api/auth/logout', () => {
       expect(cleared).toMatch(/; Path=\/(;|$)/);
     }
   });
+
+  it('takes no body: {} logs out, and any field answers 400 like an unknown field anywhere else', async () => {
+    const user = await createUser(db);
+    const logout = (cookie: string) => request(createTestApp(db)).post('/api/auth/logout').set('Cookie', cookie);
+    const unknownField = errorOf(await login({ email: EMAIL, password: PASSWORD, reason: 'x' }).expect(400));
+
+    for (const cookie of [cookieFor(user), '']) {
+      const response = await logout(cookie).send({ reason: 'x' });
+      expect(response.status, cookie).toBe(400);
+      expect(errorOf(response)).toEqual(unknownField);
+      expect(response.headers['set-cookie']).toBeUndefined();
+
+      const empty = await logout(cookie).send({});
+      expect(empty.status).toBe(204);
+      expect(setCookie(empty)).toMatch(/^session=;/);
+    }
+  });
 });
