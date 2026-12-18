@@ -42,8 +42,8 @@
 <text x="345.43" y="272.00" font-size="12" font-weight="500" fill="#8e9bab" text-anchor="middle" xml:space="preserve">Th</text>
 <text x="400.86" y="272.00" font-size="12" font-weight="500" fill="#8e9bab" text-anchor="middle" xml:space="preserve">Fr</text>
 <text x="456.29" y="272.00" font-size="12" font-weight="500" fill="#8e9bab" text-anchor="middle" xml:space="preserve">Sa</text>
-<text x="123.71" y="305.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">29</text>
-<text x="179.14" y="305.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">30</text>
+<text x="123.71" y="305.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">29</text>
+<text x="179.14" y="305.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">30</text>
 <text x="234.57" y="305.00" font-size="14" font-weight="400" fill="#e6ebf2" text-anchor="middle" xml:space="preserve">1</text>
 <rect x="224.57" y="311.00" width="20.00" height="15.00" rx="7.5" fill="#1c2c45"/>
 <text x="234.57" y="322.50" font-size="11" font-weight="600" fill="#8ab8ff" text-anchor="middle" xml:space="preserve">1</text>
@@ -102,17 +102,17 @@
 <text x="234.57" y="505.00" font-size="14" font-weight="400" fill="#e6ebf2" text-anchor="middle" xml:space="preserve">29</text>
 <text x="290.00" y="505.00" font-size="14" font-weight="400" fill="#e6ebf2" text-anchor="middle" xml:space="preserve">30</text>
 <text x="345.43" y="505.00" font-size="14" font-weight="400" fill="#e6ebf2" text-anchor="middle" xml:space="preserve">31</text>
-<text x="400.86" y="505.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">1</text>
-<text x="456.29" y="505.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">2</text>
-<text x="123.71" y="555.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">3</text>
-<text x="179.14" y="555.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">4</text>
+<text x="400.86" y="505.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">1</text>
+<text x="456.29" y="505.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">2</text>
+<text x="123.71" y="555.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">3</text>
+<text x="179.14" y="555.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">4</text>
 <rect x="169.14" y="561.00" width="20.00" height="15.00" rx="7.5" fill="#2a323b"/>
 <text x="179.14" y="572.50" font-size="11" font-weight="600" fill="#8e9bab" text-anchor="middle" xml:space="preserve">1</text>
-<text x="234.57" y="555.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">5</text>
-<text x="290.00" y="555.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">6</text>
-<text x="345.43" y="555.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">7</text>
-<text x="400.86" y="555.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">8</text>
-<text x="456.29" y="555.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">9</text>
+<text x="234.57" y="555.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">5</text>
+<text x="290.00" y="555.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">6</text>
+<text x="345.43" y="555.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">7</text>
+<text x="400.86" y="555.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">8</text>
+<text x="456.29" y="555.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">9</text>
 <rect x="524.50" y="198.50" width="675.00" height="401.00" rx="9.5" fill="#18202a" stroke="#2a3440" stroke-width="1"/>
 <text x="544.00" y="234.00" font-size="16" font-weight="600" fill="#e6ebf2" xml:space="preserve">Fri, Dec 18, 2026</text>
 <text x="1180.00" y="234.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="end" xml:space="preserve">2 meetings</text>
@@ -161,8 +161,8 @@
 <text x="241.57" y="282.00" font-size="12" font-weight="500" fill="#8e9bab" text-anchor="middle" xml:space="preserve">Th</text>
 <text x="288.14" y="282.00" font-size="12" font-weight="500" fill="#8e9bab" text-anchor="middle" xml:space="preserve">Fr</text>
 <text x="334.71" y="282.00" font-size="12" font-weight="500" fill="#8e9bab" text-anchor="middle" xml:space="preserve">Sa</text>
-<text x="55.29" y="315.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">29</text>
-<text x="101.86" y="315.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">30</text>
+<text x="55.29" y="315.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">29</text>
+<text x="101.86" y="315.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">30</text>
 <text x="148.43" y="315.00" font-size="14" font-weight="400" fill="#e6ebf2" text-anchor="middle" xml:space="preserve">1</text>
 <rect x="138.43" y="321.00" width="20.00" height="15.00" rx="7.5" fill="#1c2c45"/>
 <text x="148.43" y="332.50" font-size="11" font-weight="600" fill="#8ab8ff" text-anchor="middle" xml:space="preserve">1</text>
@@ -221,17 +221,17 @@
 <text x="148.43" y="515.00" font-size="14" font-weight="400" fill="#e6ebf2" text-anchor="middle" xml:space="preserve">29</text>
 <text x="195.00" y="515.00" font-size="14" font-weight="400" fill="#e6ebf2" text-anchor="middle" xml:space="preserve">30</text>
 <text x="241.57" y="515.00" font-size="14" font-weight="400" fill="#e6ebf2" text-anchor="middle" xml:space="preserve">31</text>
-<text x="288.14" y="515.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">1</text>
-<text x="334.71" y="515.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">2</text>
-<text x="55.29" y="565.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">3</text>
-<text x="101.86" y="565.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">4</text>
+<text x="288.14" y="515.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">1</text>
+<text x="334.71" y="515.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">2</text>
+<text x="55.29" y="565.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">3</text>
+<text x="101.86" y="565.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">4</text>
 <rect x="91.86" y="571.00" width="20.00" height="15.00" rx="7.5" fill="#2a323b"/>
 <text x="101.86" y="582.50" font-size="11" font-weight="600" fill="#8e9bab" text-anchor="middle" xml:space="preserve">1</text>
-<text x="148.43" y="565.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">5</text>
-<text x="195.00" y="565.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">6</text>
-<text x="241.57" y="565.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">7</text>
-<text x="288.14" y="565.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">8</text>
-<text x="334.71" y="565.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">9</text>
+<text x="148.43" y="565.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">5</text>
+<text x="195.00" y="565.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">6</text>
+<text x="241.57" y="565.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">7</text>
+<text x="288.14" y="565.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">8</text>
+<text x="334.71" y="565.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">9</text>
 <rect x="16.50" y="626.50" width="357.00" height="234.00" rx="9.5" fill="#18202a" stroke="#2a3440" stroke-width="1"/>
 <text x="32.00" y="662.00" font-size="16" font-weight="600" fill="#e6ebf2" xml:space="preserve">Fri, Dec 18, 2026</text>
 <text x="358.00" y="662.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="end" xml:space="preserve">2 meetings</text>
@@ -304,8 +304,8 @@
 <text x="241.57" y="282.00" font-size="12" font-weight="500" fill="#8e9bab" text-anchor="middle" xml:space="preserve">Th</text>
 <text x="288.14" y="282.00" font-size="12" font-weight="500" fill="#8e9bab" text-anchor="middle" xml:space="preserve">Fr</text>
 <text x="334.71" y="282.00" font-size="12" font-weight="500" fill="#8e9bab" text-anchor="middle" xml:space="preserve">Sa</text>
-<text x="55.29" y="315.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">29</text>
-<text x="101.86" y="315.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">30</text>
+<text x="55.29" y="315.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">29</text>
+<text x="101.86" y="315.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">30</text>
 <text x="148.43" y="315.00" font-size="14" font-weight="400" fill="#e6ebf2" text-anchor="middle" xml:space="preserve">1</text>
 <rect x="138.43" y="321.00" width="20.00" height="15.00" rx="7.5" fill="#1c2c45"/>
 <text x="148.43" y="332.50" font-size="11" font-weight="600" fill="#8ab8ff" text-anchor="middle" xml:space="preserve">1</text>
@@ -365,17 +365,17 @@
 <text x="148.43" y="515.00" font-size="14" font-weight="400" fill="#e6ebf2" text-anchor="middle" xml:space="preserve">29</text>
 <text x="195.00" y="515.00" font-size="14" font-weight="400" fill="#e6ebf2" text-anchor="middle" xml:space="preserve">30</text>
 <text x="241.57" y="515.00" font-size="14" font-weight="400" fill="#e6ebf2" text-anchor="middle" xml:space="preserve">31</text>
-<text x="288.14" y="515.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">1</text>
-<text x="334.71" y="515.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">2</text>
-<text x="55.29" y="565.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">3</text>
-<text x="101.86" y="565.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">4</text>
+<text x="288.14" y="515.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">1</text>
+<text x="334.71" y="515.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">2</text>
+<text x="55.29" y="565.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">3</text>
+<text x="101.86" y="565.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">4</text>
 <rect x="91.86" y="571.00" width="20.00" height="15.00" rx="7.5" fill="#2a323b"/>
 <text x="101.86" y="582.50" font-size="11" font-weight="600" fill="#8e9bab" text-anchor="middle" xml:space="preserve">1</text>
-<text x="148.43" y="565.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">5</text>
-<text x="195.00" y="565.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">6</text>
-<text x="241.57" y="565.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">7</text>
-<text x="288.14" y="565.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">8</text>
-<text x="334.71" y="565.00" font-size="14" font-weight="400" fill="#5f6b7a" text-anchor="middle" xml:space="preserve">9</text>
+<text x="148.43" y="565.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">5</text>
+<text x="195.00" y="565.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">6</text>
+<text x="241.57" y="565.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">7</text>
+<text x="288.14" y="565.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">8</text>
+<text x="334.71" y="565.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="middle" xml:space="preserve">9</text>
 <rect x="16.50" y="626.50" width="357.00" height="166.00" rx="9.5" fill="#18202a" stroke="#2a3440" stroke-width="1"/>
 <text x="32.00" y="662.00" font-size="16" font-weight="600" fill="#e6ebf2" xml:space="preserve">Sun, Dec 20, 2026</text>
 <text x="358.00" y="662.00" font-size="14" font-weight="400" fill="#a6b2c1" text-anchor="end" xml:space="preserve"></text>
