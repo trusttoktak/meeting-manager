@@ -2,6 +2,7 @@ import { test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { OUT_DIR } from './env.ts';
 import { folderOf, STEP_NOTE, stepTitle, type StepNote } from './notes.ts';
+import { placeOfPage, shotFile, STEP_PAGE_NOTE, type StepPageNote } from './shots.ts';
 
 const counts = new Map<string, number>();
 
@@ -44,7 +45,7 @@ const settle = (page: Page) =>
 export const takeShot = async (page: Page, shot: string) => {
   await page.evaluate(() => window.scrollTo(0, 0)).catch(() => undefined);
   await settle(page);
-  return page.screenshot({ path: path.join(OUT_DIR, shot), fullPage: true }).then(
+  return page.screenshot({ path: shotFile(OUT_DIR, shot), fullPage: true }).then(
     () => true,
     () => false,
   );
@@ -53,6 +54,9 @@ export const takeShot = async (page: Page, shot: string) => {
 /**
  * One thing that the user does. It ends with a picture of the page, also when it fails, and leaves a note for the
  * report: what was done, what SPEC says should happen and where the picture is.
+ *
+ * A step opens and closes no page or context: open them between steps. The report finds the picture of a step that ran
+ * out of time by the place of its page among the open pages, as it was when the step started.
  */
 export async function step(page: Page, action: string, expected: string, body: () => Promise<void>) {
   const info = test.info();
@@ -61,13 +65,16 @@ export async function step(page: Page, action: string, expected: string, body: (
   const shot = shotPath(`${String(n).padStart(2, '0')} ${action}`);
   const note: StepNote = { n, action, expected, shot };
   info.annotations.push({ type: STEP_NOTE, description: JSON.stringify(note) });
+  // Which page the report shows when the step fails without its own picture, such as when the test runs out of time
+  const where: StepPageNote = { n, place: placeOfPage(page) };
+  info.annotations.push({ type: STEP_PAGE_NOTE, description: JSON.stringify(where) });
   await test.step(stepTitle(n, action), async () => {
     try {
       await body();
     } finally {
       if (await takeShot(page, shot))
         await info.attach(stepTitle(n, action), {
-          path: path.join(OUT_DIR, shot),
+          path: shotFile(OUT_DIR, shot),
           contentType: 'image/png',
         });
     }

@@ -1,5 +1,5 @@
 import { NOT_TESTED } from './not-tested.ts';
-import type { Cell, Sheet } from './xlsx.ts';
+import { isPng, type Cell, type Sheet } from './xlsx.ts';
 
 /** The form of the report of this project: its sheets, their columns and what each row says */
 
@@ -27,7 +27,8 @@ export interface StepRow {
   actual: string;
   outcome: Outcome;
   seconds: number;
-  shot: string;
+  /** The picture of the step, taken when it ended, also when it failed. None when it could not be read. */
+  png?: Uint8Array;
 }
 
 export interface LayoutRow {
@@ -41,7 +42,8 @@ export interface LayoutRow {
   unmeasured: string;
   consoleErrors: string;
   outcome: Outcome;
-  shot: string;
+  /** The picture of the page at this size. None when the size did not run. */
+  png?: Uint8Array;
 }
 
 export interface Summary {
@@ -63,7 +65,12 @@ const outcome = (value: Outcome): Cell => ({
   style: value === 'Passed' ? 'passed' : value === 'Skipped' || value === 'Not run' ? 'skipped' : 'failed',
 });
 
-const picture = (shot: string): Cell => (shot ? { value: 'Open picture', link: shot } : { value: 'None' });
+/** A picture shown in its row, which keeps its full size in the file, or None when there is no whole one (SPEC 10) */
+const picture = (png: Uint8Array | undefined, description: string): Cell =>
+  png && isPng(png) ? { value: '', picture: { png, description } } : { value: 'None' };
+
+/** Wide enough for a picture of 300 pixels, which shows a whole page in its row */
+const PICTURE_COLUMN = { header: 'Picture', width: 46 };
 
 /** "3 passed, 1 failed" */
 export const tally = (outcomes: Outcome[]) => {
@@ -120,7 +127,10 @@ export function reportSheets(summary: Summary, paths: PathRow[], steps: StepRow[
           label('How layout is checked'),
           'Before E2E-4 measures the app, its checks must find the faults of a test page: a text too light, a text beside a disabled button, a page and a box that scroll sideways, an error in the console, a console.assert that fails, an error that the page throws, and a request that the server refuses.',
         ],
-        [label('Pictures'), 'In the shots folder next to this file. Each step and each layout check links to its picture.'],
+        [
+          label('Pictures'),
+          'Each step and each layout check shows its picture beside its row, in this file. A step that failed shows the page as it failed, also when its test ran out of time. A row says None where there is no picture: a size that did not run, or a step or size whose picture could not be taken. The file keeps each picture at full size: drag a corner of a picture to make it larger.',
+        ],
       ],
     },
     {
@@ -161,7 +171,7 @@ export function reportSheets(summary: Summary, paths: PathRow[], steps: StepRow[
         { header: 'Actual', width: 50 },
         { header: 'Result', width: 12 },
         { header: 'Seconds', width: 10 },
-        { header: 'Picture', width: 14 },
+        PICTURE_COLUMN,
       ],
       rows: steps.map((row) => [
         row.id,
@@ -172,7 +182,7 @@ export function reportSheets(summary: Summary, paths: PathRow[], steps: StepRow[
         row.actual,
         outcome(row.outcome),
         row.seconds,
-        picture(row.shot),
+        picture(row.png, `${row.id} (${row.project}), step ${row.n}: ${row.action}`),
       ]),
     },
     {
@@ -188,7 +198,7 @@ export function reportSheets(summary: Summary, paths: PathRow[], steps: StepRow[
         { header: 'Not measured (on an image)', width: 30 },
         { header: 'Errors in the console', width: 50 },
         { header: 'Result', width: 12 },
-        { header: 'Picture', width: 14 },
+        PICTURE_COLUMN,
       ],
       rows: layouts.map((row) => [
         row.page,
@@ -201,7 +211,7 @@ export function reportSheets(summary: Summary, paths: PathRow[], steps: StepRow[
         row.unmeasured,
         row.consoleErrors,
         outcome(row.outcome),
-        picture(row.shot),
+        picture(row.png, `${row.page} at ${row.width}px, ${row.theme}`),
       ]),
     },
     {

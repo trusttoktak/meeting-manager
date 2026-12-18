@@ -15,13 +15,12 @@ import {
   ROLE_NOTE,
   SIZES_NOTE,
   SPEC_NOTE,
-  STEP_NOTE,
-  stepTitle,
   type LayoutNote,
-  type StepNote,
 } from '../support/notes.ts';
+import { readShot } from '../support/shots.ts';
 import { leftOut, resultOf } from './full-run.ts';
 import { NOT_TESTED } from './not-tested.ts';
+import { firstLine, seconds, stepRows } from './step-rows.ts';
 import { reportSheets, type LayoutRow, type Outcome, type PathRow, type StepRow } from './template.ts';
 import { workbook } from './xlsx.ts';
 
@@ -42,13 +41,6 @@ const outcomes: Record<TestResult['status'], Outcome> = {
   interrupted: 'Interrupted',
 };
 
-// eslint-disable-next-line no-control-regex -- the colors of a terminal
-const plain = (text: string) => text.replace(/\u001b\[[0-9;]*m/g, '');
-const firstLine = (text: string | undefined) =>
-  plain(text ?? '')
-    .split('\n')
-    .find((line) => line.trim()) ?? '';
-const seconds = (ms: number) => Math.round(ms / 100) / 10;
 const pad = (value: number) => String(value).padStart(2, '0');
 
 /** The ID at the start of a title, for sorting: Setup, E2E-1, E2E-2, …, E2E-4.10, Clean-up */
@@ -125,25 +117,8 @@ export default class ExcelReporter implements Reporter {
       const status: Outcome = run ? outcomes[run.status] : 'Not run';
       const error = firstLine(run?.error?.message);
 
-      const stepNotes = notes(STEP_NOTE).map((note) => JSON.parse(note.description ?? '{}') as StepNote);
-      const anyStepFailed = stepNotes.some((note) => run?.steps.find((s) => s.title === stepTitle(note.n, note.action))?.error);
-      stepNotes.forEach((note, index) => {
-        const ran = run?.steps.find((s) => s.title === stepTitle(note.n, note.action));
-        // A timeout stops a step without an error of its own.
-        const stopped = !anyStepFailed && status !== 'Passed' && index === stepNotes.length - 1;
-        const failed = ran?.error ?? (stopped ? run?.error : undefined);
-        steps.push({
-          id,
-          project: project?.name ?? '',
-          n: note.n,
-          action: note.action,
-          expected: note.expected,
-          actual: failed ? firstLine(failed.message) : ran ? 'As expected' : 'Did not run',
-          outcome: failed ? (stopped ? status : 'Failed') : ran ? 'Passed' : 'Not run',
-          seconds: seconds(ran?.duration ?? 0),
-          shot: note.shot,
-        });
-      });
+      const ownSteps = stepRows({ id, project: project?.name ?? '', notes, status, run, outDir: OUT_DIR });
+      steps.push(...ownSteps);
 
       // Every size of the page, also those that the test did not reach
       const measured = notes(LAYOUT_NOTE).map((item) => JSON.parse(item.description ?? '{}') as LayoutNote);
@@ -164,7 +139,6 @@ export default class ExcelReporter implements Reporter {
             unmeasured: '',
             consoleErrors: '',
             outcome: 'Not run',
-            shot: '',
           });
           continue;
         }
@@ -183,13 +157,13 @@ export default class ExcelReporter implements Reporter {
           unmeasured: size.unmeasured.join('\n'),
           consoleErrors: consoleCell(size.consoleErrors),
           outcome: layoutOutcome(size),
-          shot: size.shot,
+          png: readShot(OUT_DIR, size.shot),
         });
       }
 
       if (id === 'Clean-up') cleanup = run?.status === 'passed' ? text(CLEANUP_NOTE) || 'Done' : `Failed: ${error}`;
       const use = project?.use;
-      const last = stepNotes.at(-1);
+      const last = ownSteps.at(-1);
       // The steps that a path did not reach are not known, so the row says where it stopped.
       const stoppedAt = status !== 'Passed' && run && last ? `Stopped at step ${last.n}, and any steps after it did not run. ` : '';
       paths.push({
@@ -199,7 +173,7 @@ export default class ExcelReporter implements Reporter {
         size: text(SIZES_NOTE) || (use?.viewport ? `${use.viewport.width}px, ${use.colorScheme ?? 'light'}` : ''),
         role: text(ROLE_NOTE),
         spec: text(SPEC_NOTE),
-        steps: stepNotes.length,
+        steps: ownSteps.length,
         outcome: status,
         seconds: seconds(run?.duration ?? 0),
         error: error ? `${stoppedAt}${error}` : stoppedAt.trim(),

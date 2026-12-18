@@ -31,7 +31,9 @@ export default defineConfig({
     actionTimeout: 15_000,
     navigationTimeout: 30_000,
     trace: 'retain-on-failure',
-    screenshot: 'off',
+    // A picture of each open page as a test fails, before its pages close: the report shows it for a step that ran out
+    // of time before it could take its own.
+    screenshot: { mode: 'only-on-failure', fullPage: true },
   },
   projects: [
     // No trace where the password of the sample accounts is typed or sent, as CI keeps the traces of a failed run.
