@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Meeting } from '../src/api/types';
 import { apiAs, getCandidate, listMeetings } from './support/api.ts';
+import { watchErrors } from './support/console.ts';
 import { measureContrast, overflowOf } from './support/contrast.ts';
 import { RECRUITER_STATE } from './support/env.ts';
 import {
@@ -17,9 +18,10 @@ import { missedFaults } from './support/self-check.ts';
 import { shotPath, takeShot } from './support/step.ts';
 
 /**
- * Every page at 360, 768 and 1280px in both themes (SPEC 10): nothing that scrolls sideways, and every text that can be
- * seen at 4.5:1 or more with what is behind it (SPEC 4), placeholders too. A control that is disabled does not count
- * (WCAG 2.2, 1.4.3). Every size is measured, and has its row and picture, before the test fails.
+ * Every page at 360, 768 and 1280px in both themes (SPEC 10): nothing that scrolls sideways, every text that can be
+ * seen at 4.5:1 or more with what is behind it (SPEC 4), placeholders too, and no error in the console. A control that
+ * is disabled does not count (WCAG 2.2, 1.4.3). Every size is measured, and has its row and picture, before the test
+ * fails.
  */
 
 const MINIMUM = 4.5;
@@ -53,6 +55,8 @@ interface Case {
 
 async function check(page: Page, { page: name, path, heading, then }: Case) {
   test.setTimeout(LAYOUT_TIMEOUT);
+  // Each size gets the errors from its own start, such as a request that failed while the page opened.
+  const takeErrors = watchErrors(page);
   // A size where the page does not open still leaves its row and picture, and the next size is measured.
   const failures: unknown[] = [];
   for (const theme of LAYOUT_THEMES) {
@@ -60,7 +64,7 @@ async function check(page: Page, { page: name, path, heading, then }: Case) {
       await test
         .step(`${name} at ${width}px, ${theme}`, async () => {
           const shot = shotPath(`${name} ${width} ${theme}`);
-          const note: LayoutNote = { page: name, width, theme, overflow: 0, checked: 0, lowest: null, low: [], unmeasured: [], shot };
+          const note: LayoutNote = { page: name, width, theme, overflow: 0, checked: 0, lowest: null, low: [], unmeasured: [], consoleErrors: [], shot };
           try {
             await page.setViewportSize({ width, height: 800 });
             await page.emulateMedia({ colorScheme: theme });
@@ -84,9 +88,11 @@ async function check(page: Page, { page: name, path, heading, then }: Case) {
             throw error;
           } finally {
             await takeShot(page, shot);
+            note.consoleErrors = takeErrors();
             test.info().annotations.push({ type: LAYOUT_NOTE, description: JSON.stringify(note) });
           }
           expect.soft(note.overflow, `${name} at ${width}px, ${theme}: pixels that scroll sideways`).toBe(0);
+          expect.soft(note.consoleErrors, `${name} at ${width}px, ${theme}: errors in the console`).toEqual([]);
           expect.soft(note.low, `${name} at ${width}px, ${theme}: texts below ${MINIMUM}:1`).toEqual([]);
           expect.soft(note.checked, `${name} at ${width}px, ${theme}: texts measured`).toBeGreaterThan(0);
         })
@@ -101,7 +107,7 @@ const annotation = (role: string, page: string) => [
   { type: PAGE_NOTE, description: page },
   {
     type: SPEC_NOTE,
-    description: 'SPEC 10 responsive and themes; 4 (contrast), 4.2 and 4.4 (History), 4.8',
+    description: 'SPEC 10 responsive and themes; 4 (contrast), 4.2 and 4.4 (History), 4.8; no error in the console (SPEC 8, /auth/me)',
   },
   { type: SIZES_NOTE, description: '360, 768 and 1280px; light and dark' },
 ];

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { AUTH_DIR, BASE_URL, findRun, OUT_DIR, RUN_FILE, SHOTS_DIR, TIMEZONE } from '../support/env.ts';
 import {
   CLEANUP_NOTE,
+  consoleCell,
   folderOf,
   LAYOUT_NOTE,
   LAYOUT_THEMES,
@@ -161,6 +162,7 @@ export default class ExcelReporter implements Reporter {
             lowest: 'Not measured: the test stopped before this size',
             low: '',
             unmeasured: '',
+            consoleErrors: '',
             outcome: 'Not run',
             shot: '',
           });
@@ -179,6 +181,7 @@ export default class ExcelReporter implements Reporter {
               : 'No text',
           low: size.low.join('\n'),
           unmeasured: size.unmeasured.join('\n'),
+          consoleErrors: consoleCell(size.consoleErrors),
           outcome: layoutOutcome(size),
           shot: size.shot,
         });

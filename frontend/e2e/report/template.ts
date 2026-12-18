@@ -39,6 +39,7 @@ export interface LayoutRow {
   lowest: string;
   low: string;
   unmeasured: string;
+  consoleErrors: string;
   outcome: Outcome;
   shot: string;
 }
@@ -117,7 +118,7 @@ export function reportSheets(summary: Summary, paths: PathRow[], steps: StepRow[
         ],
         [
           label('How layout is checked'),
-          'Before E2E-4 measures the app, its checks must find the faults of a test page: a text too light, a text beside a disabled button, and a page and a box that scroll sideways.',
+          'Before E2E-4 measures the app, its checks must find the faults of a test page: a text too light, a text beside a disabled button, a page and a box that scroll sideways, an error in the console, a console.assert that fails, an error that the page throws, and a request that the server refuses.',
         ],
         [label('Pictures'), 'In the shots folder next to this file. Each step and each layout check links to its picture.'],
       ],
@@ -185,6 +186,7 @@ export function reportSheets(summary: Summary, paths: PathRow[], steps: StepRow[
         { header: 'Lowest contrast', width: 36 },
         { header: 'Below 4.5:1', width: 60 },
         { header: 'Not measured (on an image)', width: 30 },
+        { header: 'Errors in the console', width: 50 },
         { header: 'Result', width: 12 },
         { header: 'Picture', width: 14 },
       ],
@@ -197,6 +199,7 @@ export function reportSheets(summary: Summary, paths: PathRow[], steps: StepRow[
         row.lowest,
         row.low,
         row.unmeasured,
+        row.consoleErrors,
         outcome(row.outcome),
         picture(row.shot),
       ]),

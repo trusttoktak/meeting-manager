@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { watchErrors } from './console.ts';
 import { measureContrast, overflowOf } from './contrast.ts';
 
 /**
@@ -28,11 +29,19 @@ const LOW = ['Beside a disabled button', 'Faded', 'Gray on dark', 'Light placeho
 const WIDE_PAGE = '<div style="width: 600px">Wider than the window</div>';
 const WIDE_BOX = '<div style="width: 300px; overflow-x: auto"><div style="width: 600px">Wider than its box</div></div>';
 
+/** A page that writes an error in the console, fails a console.assert, and throws */
+const ERRORS =
+  "<script>console.error('Known error'); console.assert(false, 'Known assert')</script><script>throw new Error('Known throw')</script>";
+
+/** A site that only the test answers, for a request that the server refuses, as /auth/me did before SPEC 8 changed */
+const REFUSING = 'http://self-check.test';
+
 const html = (body: string) => `<!doctype html><html><head><style>${STYLE}</style></head><body>${body}</body></html>`;
 
 /** What the checks missed, or nothing when they found every fault and nothing else */
 export async function missedFaults(page: Page): Promise<string[]> {
   const missed: string[] = [];
+  const takeErrors = watchErrors(page);
   await page.setViewportSize({ width: 360, height: 800 });
 
   await page.setContent(html(CONTRAST));
@@ -48,6 +57,29 @@ export async function missedFaults(page: Page): Promise<string[]> {
 
   await page.setContent(html(WIDE_BOX));
   if ((await page.evaluate(overflowOf)) <= 0) missed.push('a box that scrolls sideways was not found');
+
+  const quiet = takeErrors();
+  if (quiet.length > 0) missed.push(`the pages so far have no error in the console, not ${quiet.join('; ')}`);
+  await page.setContent(html(ERRORS));
+  // The events of the page reach the test after a round trip.
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 50)));
+  const errors = takeErrors();
+  if (!errors.some((error) => error.startsWith('Known error'))) missed.push('an error in the console was not found');
+  if (!errors.includes('Thrown: Error: Known throw')) missed.push('an error that the page threw was not found');
+  if (!errors.includes('Assertion failed: Known assert')) missed.push('a console.assert that failed was not found');
+
+  await page.route(`${REFUSING}/**`, (route) =>
+    route.request().url().endsWith('/refused')
+      ? route.fulfill({ status: 401, contentType: 'application/json', body: '{}' })
+      : route.fulfill({ contentType: 'text/html', body: html("<script>fetch('/refused')</script>") }),
+  );
+  await page.goto(`${REFUSING}/`);
+  await page.waitForLoadState('networkidle');
+  const refused = takeErrors();
+  await page.unroute(`${REFUSING}/**`);
+  if (!refused.some((error) => error.startsWith('Failed to load resource') && error.includes('401') && error.includes('/refused'))) {
+    missed.push(`a request that the server refused with 401 was not found${refused.length > 0 ? `, only ${refused.join('; ')}` : ''}`);
+  }
 
   return missed;
 }

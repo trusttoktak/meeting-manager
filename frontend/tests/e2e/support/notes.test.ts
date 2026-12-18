@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanupNote, layoutOutcome } from '../../../e2e/support/notes';
+import { cleanupNote, consoleCell, layoutOutcome } from '../../../e2e/support/notes';
 
 describe('cleanupNote', () => {
   it('says "1 meeting" and "1 account" for one of each', () => {
@@ -32,7 +32,25 @@ describe('layoutOutcome', () => {
     expect(layoutOutcome({ overflow: 0, checked: 0, low: [] })).toBe('Failed');
   });
 
+  it('fails a size with an error in the console or one that the page threw', () => {
+    expect(layoutOutcome({ overflow: 0, checked: 40, low: [], consoleErrors: ['Thrown: TypeError: x is undefined'] })).toBe('Failed');
+  });
+
+  it('passes a size with no error in the console', () => {
+    expect(layoutOutcome({ overflow: 0, checked: 40, low: [], consoleErrors: [] })).toBe('Passed');
+  });
+
   it('fails a size where the page did not open, whatever was measured before it stopped', () => {
     expect(layoutOutcome({ overflow: 0, checked: 40, low: [], error: 'The heading "Team" did not come' })).toBe('Failed');
+  });
+});
+
+describe('consoleCell', () => {
+  it('says None for a size with no error in the console, so that it reads apart from a size that did not run', () => {
+    expect(consoleCell([])).toBe('None');
+  });
+
+  it('gives each error on its own line', () => {
+    expect(consoleCell(['Thrown: Error: a', 'Failed to load resource'])).toBe('Thrown: Error: a\nFailed to load resource');
   });
 });

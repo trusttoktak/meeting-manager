@@ -125,6 +125,13 @@ export const NOT_TESTED: NotTested[] = [
     coveredBy: 'Frontend component tests of dialogs and of the menu by role; pictures of E2E-2 and E2E-3',
   },
   {
+    item: 'Errors in the console while E2E-1, E2E-2 and E2E-3 run, in dialogs and menus, and after a page has settled',
+    reason:
+      'E2E-4 collects them for each page from the start of a size until its picture is taken. The paths do not. An error that comes later, such as a request tried again a few seconds after it failed, is counted in the next size, and one after the last size of a page is not seen.',
+    who: 'Agent Frontend, with the console of the browser open while trying the app',
+    coveredBy: 'E2E-4 on every page as it opens',
+  },
+  {
     item: 'The sizes of SPEC 4.8: touch targets of 44px, fields of 16px on a phone, and content at most 1120px wide',
     reason: 'E2E-4 checks scrolling sideways and contrast only, not sizes.',
     who: 'Agent Frontend, by hand with the developer tools of the browser',

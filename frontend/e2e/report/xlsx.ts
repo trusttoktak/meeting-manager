@@ -24,17 +24,29 @@ export interface Sheet {
 
 const STYLES: Style[] = ['plain', 'header', 'wrap', 'passed', 'failed', 'skipped', 'link', 'title', 'label'];
 
-const escape = (text: string) =>
+/** XML 1.0 has no place for most control characters, such as the colors of a terminal. */
+const clean = (text: string) =>
   text
-    // XML 1.0 has no place for most control characters, such as the colors of a terminal.
     // eslint-disable-next-line no-control-regex -- removes them
     .replace(/\u001b\[[0-9;]*m/g, '')
     // eslint-disable-next-line no-control-regex -- removes them
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+
+const escape = (text: string) =>
+  clean(text)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+
+/** Excel takes at most this many characters in a cell, and calls a file with more damaged. */
+const CELL_LIMIT = 32_767;
+
+/** The text of a cell, cut to what Excel takes, with "…" at the end when it was cut */
+const fit = (text: string) => {
+  const kept = clean(text);
+  return kept.length <= CELL_LIMIT ? kept : `${kept.slice(0, CELL_LIMIT - 1)}…`;
+};
 
 /** A, B, …, Z, AA */
 const column = (index: number): string => (index < 26 ? '' : column(Math.floor(index / 26) - 1)) + String.fromCharCode(65 + (index % 26));
@@ -54,7 +66,7 @@ function sheetXml(sheet: Sheet) {
       const style = STYLES.indexOf(cell.style ?? (cell.link ? 'link' : 'wrap'));
       return typeof cell.value === 'number'
         ? `<c r="${ref}" s="${style}"><v>${cell.value}</v></c>`
-        : `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${escape(cell.value)}</t></is></c>`;
+        : `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${escape(fit(cell.value))}</t></is></c>`;
     });
     return `<row r="${r + 1}">${xml.join('')}</row>`;
   });

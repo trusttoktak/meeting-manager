@@ -35,14 +35,22 @@ export interface LayoutNote {
   shot: string;
   /** Why the page could not be measured at this size, such as a heading that did not come */
   error?: string;
+  /** Errors in the console, and errors that the page threw, from the start of this size */
+  consoleErrors: string[];
 }
 
 /**
- * One page at one width in one theme passes when nothing goes past the right edge and every text reads clearly. A page
- * where no text could be measured shows nothing about its texts, so it fails, as in the test.
+ * One page at one width in one theme passes when nothing goes past the right edge, every text reads clearly and nothing
+ * went wrong in the console. A page where no text could be measured shows nothing about its texts, so it fails, as in
+ * the test.
  */
-export const layoutOutcome = (note: Pick<LayoutNote, 'overflow' | 'checked' | 'low' | 'error'>): 'Passed' | 'Failed' =>
-  !note.error && note.overflow === 0 && note.low.length === 0 && note.checked > 0 ? 'Passed' : 'Failed';
+export const layoutOutcome = (
+  note: Pick<LayoutNote, 'overflow' | 'checked' | 'low' | 'error'> & Partial<Pick<LayoutNote, 'consoleErrors'>>,
+): 'Passed' | 'Failed' =>
+  !note.error && note.overflow === 0 && note.low.length === 0 && note.checked > 0 && !note.consoleErrors?.length ? 'Passed' : 'Failed';
+
+/** The errors in the console of a size that was measured: "None" when there were none, so that it reads apart from a size that did not run */
+export const consoleCell = (errors: string[]) => errors.join('\n') || 'None';
 
 /** Who acts in a test, as a static annotation */
 export const ROLE_NOTE = 'role';
