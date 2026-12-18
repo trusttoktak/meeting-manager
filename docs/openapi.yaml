@@ -101,9 +101,11 @@ paths:
       tags: [Auth]
       operationId: logout
       summary: Clear the session cookie. Succeeds even without a session.
+      description: No request body. Send none, or the JSON `{}`. Any other body gets 400.
       security: []
       responses:
         '204': { description: Logged out }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /auth/me:
@@ -296,9 +298,10 @@ paths:
       tags: [Meetings]
       operationId: deleteMeeting
       summary: Delete for good, with its feedback and activity. The candidate is kept.
-      description: Requires `meeting:delete`. Allowed for every status.
+      description: Requires `meeting:delete`. Allowed for every status. No request body. Send none, or the JSON `{}`. Any other body gets 400.
       responses:
         '204': { description: Deleted }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -311,13 +314,14 @@ paths:
       tags: [Meetings]
       operationId: cancelMeeting
       summary: Cancel a meeting and keep it in History. No request body.
-      description: Requires `meeting:cancel`. Rules R4 and R5.
+      description: Requires `meeting:cancel`. Rules R4 and R5. Send no body, or the JSON `{}`. Any other body gets 400.
       responses:
         '200':
           description: Cancelled meeting
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Meeting' }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }

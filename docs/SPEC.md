@@ -521,7 +521,7 @@ erDiagram
 
 ทุก endpoint อยู่ภายใต้ `/api` รับส่งเป็น JSON และต้อง login ยกเว้น `register`, `login`, `logout`, `me` และ `health` รายละเอียดของทุก field อยู่ใน `openapi.yaml`
 
-- id ใน URL ที่มีรูปแบบไม่ถูกต้องถือว่าไม่พบข้อมูล ได้รับ 404 ส่วน body ที่มี field นอกเหนือจากที่กำหนด หรือ PATCH ที่ไม่ส่ง field ใดเลย ได้รับ 400
+- id ใน URL ที่มีรูปแบบไม่ถูกต้องถือว่าไม่พบข้อมูล ได้รับ 404 ส่วน body ที่มี field นอกเหนือจากที่กำหนด หรือ PATCH ที่ไม่ส่ง field ใดเลย ได้รับ 400 ข้อนี้รวมถึง endpoint ที่ไม่มี body ได้แก่ `POST /auth/logout`, `POST /meetings/{id}/cancel` และ `DELETE /meetings/{id}` ซึ่งรับได้เฉพาะเมื่อไม่ส่ง body (หรือ body ว่าง) หรือส่ง `{}` แบบ JSON ส่วน body อื่นทุกแบบได้รับ 400
 - วันเวลาที่ส่งเข้ามาต้องมี timezone กำกับ (`Z` หรือ `+07:00`)
 
 | Method | Path | การทำงาน | สำเร็จ | Permission |
