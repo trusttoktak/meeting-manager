@@ -85,6 +85,15 @@ Playwright runs the three paths of SPEC section 10, and every page at 360, 768 a
 - **Data:** everything the tests make has `e2e-` and the run ID in its name or email. Afterwards the tests delete their meetings and disable their accounts. Accounts and candidates cannot be deleted through the API, so use a stack that you can throw away, and remove it with `docker compose down -v`.
 - **Never run the end-to-end tests against a deployed site.** They refuse any host but `localhost` and `127.0.0.1`, and stop when the app is not served by nginx as in Docker Compose.
 
+### Changing the tests and the report
+
+- **A step in a path:** put what the user does in `step(page, action, expected, body)` of `e2e/support/step.ts`. `expected` is what SPEC says should happen. The step waits for the page to finish loading and takes its picture by itself. Open and close pages and contexts between steps, not inside one.
+- **A new path:** add `e2e/<page>.spec.ts`, named after its page in `src/pages/`, such as `CalendarPage.tsx` → `calendar.spec.ts`. Start the test title with its ID, such as `E2E-5:`, and give it the `ROLE_NOTE` and `SPEC_NOTE` annotations of `e2e/support/notes.ts`. The `desktop` project of `playwright.config.ts` runs every `*.spec.ts`. To run it at 360px in the dark theme too, add the file to the `testMatch` of `phone-dark`. Then add it to `FULL_RUN` in `e2e/report/full-run.ts`, or no run counts as a full run.
+- **A page for E2E-4:** add a case to `cases` in `e2e/layout.spec.ts`, signed out or as a recruiter: its ID, page, path, heading, and `then` for what the user does first, such as choosing a tab. Raise `LAYOUT_PAGES` in `e2e/report/full-run.ts` to match.
+- **What was not tested:** add an item to `NOT_TESTED` in `e2e/report/not-tested.ts`, with the reason and who checks it instead.
+- **The text or the columns of the report:** change `reportSheets` and the row types in `e2e/report/template.ts`. `e2e/report/xlsx.ts` only writes the file: leave it alone unless the file format itself must change.
+- **Check without Docker Compose:** `npm run typecheck`, `npx vitest run tests/e2e/` and `npx playwright test --list`. A unit test compares `FULL_RUN` with what `--list` finds.
+
 ## Notes
 
 - The session is an `HttpOnly` cookie. The app keeps only the chosen theme in `localStorage`, under `theme`, and sets it before React starts so that the page does not flash.
