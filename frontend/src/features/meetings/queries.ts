@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { App } from 'antd';
-import { request } from '../../api/client';
+import { request, requestFile } from '../../api/client';
+import { ApiError, lastErrorMessage } from '../../api/errors';
+import { retryWhileWaking } from '../../api/queryClient';
 import type { FeedbackInput } from '../../api/types';
+import { saveFile } from '../../lib/saveFile';
 import type { MeetingFilters, Period, SaveInput } from './types';
 
 export function useMeetings({ view, status, q, mine, page }: MeetingFilters) {
@@ -85,6 +88,30 @@ export const useDeleteMeeting = (id: string) =>
 
 export const useAddFeedback = (id: string) =>
   useMeetingChange((body: FeedbackInput) => request('post', '/meetings/{id}/feedback', { path: { id }, body }), 'Feedback saved');
+
+/** One per meeting, so that a second press is noticed before the button shows that it is busy */
+export const calendarFileKey = (id: string) => ['calendar-file', id];
+
+/** Saves the calendar file of a meeting, and says why when it cannot (SPEC 4.4). */
+export function useCalendarFile(id: string) {
+  const client = useQueryClient();
+  const { message } = App.useApp();
+  return useMutation({
+    mutationKey: calendarFileKey(id),
+    // A GET, so it can wait for a sleeping server like a page does.
+    ...retryWhileWaking,
+    // The name that the contract gives the file
+    mutationFn: async () => saveFile(await requestFile('/meetings/{id}/ics', { path: { id } }), 'meeting.ics'),
+    onError: (error) => {
+      // An expired session goes to Login instead, like everywhere else.
+      if (error instanceof ApiError && error.code === 'UNAUTHENTICATED') return;
+      // It has stopped trying, so not "Waking up the server" any more
+      void message.error(lastErrorMessage(error));
+      // Someone else may have cancelled or deleted the meeting.
+      if (error instanceof ApiError) void reload(client);
+    },
+  });
+}
 
 export function useSaveMeeting() {
   const client = useQueryClient();

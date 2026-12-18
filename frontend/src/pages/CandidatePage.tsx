@@ -76,12 +76,16 @@ function CandidateSummary({ candidate }: { candidate: CandidateDetail }) {
   const fallback = useRef<() => HTMLElement | null>(() => null);
   const tabs = useRef<HTMLDivElement>(null);
 
-  const open = (next: CandidateDialog) => {
+  /** Remembers the button with the keyboard on it, for when the page is loaded again without it */
+  const rememberOpener = () => {
     const from = document.activeElement;
     opener.current = from;
     // The tab in view, for a button of a meeting. Asked now, because the button may be gone later.
     const isInTabs = from !== null && tabs.current?.contains(from) === true;
     fallback.current = () => (isInTabs ? (tabs.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ?? null) : null);
+  };
+  const open = (next: CandidateDialog) => {
+    rememberOpener();
     setDialog(next);
   };
   const onClosed = () => {
@@ -111,7 +115,7 @@ function CandidateSummary({ candidate }: { candidate: CandidateDetail }) {
       <Flex component="ul" vertical gap={12} style={{ margin: 0, padding: 0, listStyle: 'none' }}>
         {meetings.map((meeting) => (
           <li key={meeting.id}>
-            <MeetingDetails meeting={meeting} now={now} onAction={(kind) => open({ kind, meeting })} />
+            <MeetingDetails meeting={meeting} now={now} onAction={(kind) => open({ kind, meeting })} onCalendarFile={rememberOpener} />
           </li>
         ))}
       </Flex>

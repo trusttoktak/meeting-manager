@@ -4,7 +4,12 @@ import { isWakingError } from './errors';
 
 // Long enough for a sleeping server, which takes about a minute (SPEC 10)
 const WAKING_RETRIES = 20;
-const WAKING_RETRY_DELAY = 5_000;
+
+/** Asks again while the server is waking up. Only for GET, which cannot save anything twice (SPEC 10). */
+export const retryWhileWaking = {
+  retry: (failures: number, error: Error) => isWakingError(error) && failures < WAKING_RETRIES,
+  retryDelay: 5_000,
+};
 
 export function createQueryClient() {
   const onError = (error: Error) => endExpiredSession(client, error);
@@ -15,8 +20,7 @@ export function createQueryClient() {
       queries: {
         // Without this, requests wait silently while the browser is offline.
         networkMode: 'always',
-        retry: (failures, error) => isWakingError(error) && failures < WAKING_RETRIES,
-        retryDelay: WAKING_RETRY_DELAY,
+        ...retryWhileWaking,
       },
       // Never repeated automatically: the first attempt may have been saved.
       mutations: { networkMode: 'always', retry: false },

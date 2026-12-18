@@ -75,6 +75,9 @@ export function isErrorResponse(value: unknown): value is { error: ErrorBody } {
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.code === 'NOT_FOUND';
 
+/** After the last try, a server that did not wake up is one that cannot be reached. */
+export const lastErrorMessage = (error: unknown) => (isWakingError(error) ? messages.SERVICE_UNAVAILABLE : errorMessage(error));
+
 export function errorMessage(error: unknown) {
   if (error instanceof ApiError) return messages[error.code];
   if (isWakingError(error)) return WAKING_MESSAGE;

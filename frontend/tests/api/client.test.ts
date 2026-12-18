@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw/http';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { request } from '../../src/api/client';
+import { request, requestFile } from '../../src/api/client';
 import { ApiError, errorMessage, UnreachableError } from '../../src/api/errors';
 
 const server = setupServer();
@@ -97,5 +97,49 @@ describe('errorMessage', () => {
 
   it.each([502, 503, 504])('explains a %i from a server that is waking up (SPEC 10)', (status) => {
     expect(errorMessage(new UnreachableError(status))).toBe('Waking up the server, this can take about a minute');
+  });
+});
+
+describe('requestFile', () => {
+  const calendar = (body = 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n') =>
+    new HttpResponse(body, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'attachment; filename="meeting.ics"' } });
+
+  it('gives the calendar file of the escaped path', async () => {
+    let path = '';
+    server.use(http.get('/api/meetings/:id/ics', ({ request: sent }) => {
+      path = new URL(sent.url).pathname;
+      return calendar();
+    }));
+    const file = await requestFile('/meetings/{id}/ics', { path: { id: 'a/b' } });
+    expect(await file.text()).toBe('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n');
+    expect(path).toBe('/api/meetings/a%2Fb/ics');
+  });
+
+  it('turns a contract error into an ApiError', async () => {
+    server.use(http.get('/api/meetings/:id/ics', () =>
+      HttpResponse.json({ error: { code: 'MEETING_CANCELLED', message: 'x' } }, { status: 409 })));
+    const error = await failure(requestFile('/meetings/{id}/ics', { path: { id } }));
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 409, code: 'MEETING_CANCELLED' });
+  });
+
+  it.each([
+    ['a proxy error page', () => new HttpResponse('<h1>Bad gateway</h1>', { status: 502, headers: { 'content-type': 'text/html' } }), 502],
+    // What the rewrite to index.html gives when the API is not there: it must not be saved as a calendar.
+    ['an HTML page with status 200', () => new HttpResponse('<html>', { headers: { 'content-type': 'text/html' } }), 200],
+    ['a network failure', () => HttpResponse.error(), undefined],
+  ])('reports %s as UnreachableError', async (_, respond, status) => {
+    server.use(http.get('/api/meetings/:id/ics', respond));
+    const error = await failure(requestFile('/meetings/{id}/ics', { path: { id } }));
+    expect(error).toBeInstanceOf(UnreachableError);
+    expect(error).toMatchObject({ status });
+  });
+
+  it('keeps an aborted request recognizable', async () => {
+    server.use(http.get('/api/meetings/:id/ics', () => new Promise<never>(() => {})));
+    const controller = new AbortController();
+    const pending = failure(requestFile('/meetings/{id}/ics', { path: { id }, signal: controller.signal }));
+    controller.abort();
+    expect(await pending).toMatchObject({ name: 'AbortError' });
   });
 });

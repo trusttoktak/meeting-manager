@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import { renderApp, setupMockApi } from '../render-app';
 import { stubDevice } from '../system-theme';
 
 const server = setupMockApi();
+const WAKING = 'Waking up the server, this can take about a minute';
 const serverError = () => HttpResponse.json({ error: { code: 'INTERNAL_ERROR', message: 'stack trace' } }, { status: 500 });
 
 /** The buttons and links of a card, without the email addresses */
@@ -303,13 +304,190 @@ describe('who may do what (SPEC 4.4)', () => {
     expect(actionsOf(RUNNING)).toEqual(['Activity', 'Add Feedback', 'Delete', 'Edit Meeting']);
   });
 
-  it('links to the edit form and to the calendar file', async () => {
+  it('links to the edit form', async () => {
     await openCandidate();
     const { id } = meetingOf('Alice', NEXT);
     expect(card(NEXT).getByRole('link', { name: `Edit Meeting: ${NEXT}` })).toHaveAttribute('href', `/meetings/${id}/edit`);
-    const file = card(NEXT).getByRole('link', { name: `Add to Calendar: ${NEXT}` });
-    expect(file).toHaveAttribute('href', `/api/meetings/${id}/ics`);
-    expect(file).toHaveAttribute('download');
+  });
+});
+
+/** The files that the page gives to the browser to save */
+function recordSavedFiles() {
+  const files: { name: string; blob: Blob }[] = [];
+  const blobs = new Map<string, Blob>();
+  let made = 0;
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+    made += 1;
+    const url = `blob:http://localhost/file-${made}`;
+    if (blob instanceof Blob) blobs.set(url, blob);
+    return url;
+  });
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url) => void blobs.delete(url));
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    const blob = blobs.get(this.href);
+    if (blob) files.push({ name: this.download, blob });
+  });
+  return files;
+}
+
+/** How often the calendar file was asked for */
+function countFileRequests() {
+  const asked = { count: 0 };
+  server.events.on('request:start', ({ request }) => {
+    if (new URL(request.url).pathname.endsWith('/ics')) asked.count += 1;
+  });
+  return asked;
+}
+
+describe('Add to Calendar (SPEC 4.4)', () => {
+  const addToCalendar = () => card(NEXT).getByRole('button', { name: `Add to Calendar: ${NEXT}` });
+
+  it('saves the calendar file of the meeting', async () => {
+    const files = recordSavedFiles();
+    await openCandidate();
+    await userEvent.click(addToCalendar());
+    await waitFor(() => expect(files).toHaveLength(1));
+    const [file] = files;
+    expect(file?.name).toBe('meeting.ics');
+    expect(await file?.blob.text()).toContain(`UID:${meetingOf('Alice', NEXT).id}`);
+  });
+
+  it('cannot be pressed again while the file is coming', async () => {
+    const files = recordSavedFiles();
+    const asked = countFileRequests();
+    let send = () => {};
+    const sent = new Promise<void>((resolve) => (send = resolve));
+    server.use(
+      http.get('/api/meetings/:id/ics', async () => {
+        await sent;
+        return new HttpResponse('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n', {
+          headers: { 'Content-Type': 'text/calendar', 'Content-Disposition': 'attachment; filename="meeting.ics"' },
+        });
+      }),
+    );
+    await openCandidate();
+    await userEvent.dblClick(addToCalendar());
+    await userEvent.click(addToCalendar());
+    send();
+    await waitFor(() => expect(files).toHaveLength(1));
+    expect(asked.count).toBe(1);
+    // And again once it is there
+    await userEvent.click(addToCalendar());
+    await waitFor(() => expect(files).toHaveLength(2));
+  });
+
+  it.each([
+    ['has been cancelled', 'This meeting has been cancelled.', () => void (meetingOf('Alice', NEXT).status = 'CANCELLED')],
+    ['no longer exists', 'This item no longer exists.', () => void db.meetings.splice(db.meetings.indexOf(meetingOf('Alice', NEXT)), 1)],
+  ])('says so when the meeting %s, and shows the page as it is now', async (_, text, change) => {
+    const files = recordSavedFiles();
+    await openCandidate();
+    const button = addToCalendar();
+    change();
+    await userEvent.click(button);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: `Add to Calendar: ${NEXT}` })).not.toBeInTheDocument());
+    expect(files).toEqual([]);
+  });
+
+  it.each([
+    ['the server cannot be reached', "We couldn't reach the server. Please try again.", () => HttpResponse.error()],
+    ['the server fails', 'Something went wrong. Please try again.', serverError],
+  ])('says so when %s, and can be pressed again', async (_, text, answer) => {
+    const files = recordSavedFiles();
+    server.use(http.get('/api/meetings/:id/ics', answer, { once: true }));
+    await openCandidate();
+    await userEvent.click(addToCalendar());
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(files).toEqual([]);
+    await userEvent.click(addToCalendar());
+    await waitFor(() => expect(files).toHaveLength(1));
+  });
+
+  it('tells that the server is waking up, and tries again by itself (SPEC 10)', async () => {
+    const files = recordSavedFiles();
+    const asked = countFileRequests();
+    server.use(http.get('/api/meetings/:id/ics', () => new HttpResponse(null, { status: 503 }), { once: true }));
+    await openCandidate();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-16T03:00:00Z') });
+    fireEvent.click(addToCalendar());
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(card(NEXT).getByRole('status')).toHaveTextContent(WAKING);
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(asked.count).toBe(2);
+    expect(files).toHaveLength(1);
+    expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
+  });
+
+  it('explains a wait of more than 5 seconds (SPEC 10)', async () => {
+    server.use(http.get('/api/meetings/:id/ics', () => new Promise<never>(() => {})));
+    await openCandidate();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-16T03:00:00Z') });
+    fireEvent.click(addToCalendar());
+    await act(() => vi.advanceTimersByTimeAsync(4_500));
+    expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(card(NEXT).getByRole('status')).toHaveTextContent(WAKING);
+  });
+
+  it('says that the server cannot be reached once it has stopped trying (SPEC 4.4, SPEC 10)', async () => {
+    const files = recordSavedFiles();
+    const asked = countFileRequests();
+    server.use(http.get('/api/meetings/:id/ics', () => new HttpResponse(null, { status: 503 })));
+    await openCandidate();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-16T03:00:00Z') });
+    fireEvent.click(addToCalendar());
+    for (let wait = 0; wait < 120 && !screen.queryByText("We couldn't reach the server. Please try again."); wait += 1) {
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+    }
+    expect(screen.getByText("We couldn't reach the server. Please try again.")).toBeInTheDocument();
+    expect(asked.count).toBeGreaterThan(2);
+    // Nor afterwards under the button
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
+    expect(files).toEqual([]);
+  });
+
+  it('still shows that the file is coming after the page is opened again', async () => {
+    const asked = countFileRequests();
+    server.use(http.get('/api/meetings/:id/ics', () => new Promise<never>(() => {})));
+    const { router } = await openCandidate();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-16T03:00:00Z') });
+    fireEvent.click(addToCalendar());
+    await act(() => router.navigate('/'));
+    await act(() => router.navigate(-1));
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(within(addToCalendar()).getByRole('img', { name: 'loading' })).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(5_500));
+    expect(card(NEXT).getByRole('status')).toHaveTextContent(WAKING);
+    fireEvent.click(addToCalendar());
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(asked.count).toBe(1);
+  });
+
+  it.each([
+    ['has been cancelled', () => void (meetingOf('Alice', NEXT).status = 'CANCELLED')],
+    ['no longer exists', () => void db.meetings.splice(db.meetings.indexOf(meetingOf('Alice', NEXT)), 1)],
+  ])('keeps the keyboard on the meetings when the meeting %s', async (_, change) => {
+    recordSavedFiles();
+    await openCandidate();
+    change();
+    await userEvent.click(addToCalendar());
+    await waitFor(() => expect(screen.queryByRole('button', { name: `Add to Calendar: ${NEXT}` })).not.toBeInTheDocument());
+    await waitFor(() => expect(tab('Meeting Info')).toHaveFocus());
+  });
+
+  it('sends the user to login when the session has expired', async () => {
+    const files = recordSavedFiles();
+    const { currentPath } = await openCandidate();
+    signInAs(null);
+    await userEvent.click(addToCalendar());
+    expect(await screen.findByText('Your session has expired')).toBeInTheDocument();
+    expect(currentPath()).toBe('/login');
+    expect(files).toEqual([]);
+    // Said once, on the Login page, and not again in a message of its own
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(screen.getAllByText('Your session has expired')).toHaveLength(1);
   });
 });
 

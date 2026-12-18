@@ -1,15 +1,19 @@
 import { CalendarOutlined, DownOutlined, FileTextOutlined, TeamOutlined, UpOutlined } from '@ant-design/icons';
+import { useMutationState, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Divider, Flex, theme, Typography } from 'antd';
+import { WAKING_MESSAGE } from '../../api/errors';
 import { useId, useState } from 'react';
 import type { Feedback, MeetingWithFeedback } from '../../api/types';
 import { LinkButton } from '../../components/LinkButton';
 import { MailLink } from '../../components/MailLink';
+import { useWaking } from '../../components/useWaking';
 import { formatDay, formatPeriod } from '../../lib/dates';
 import { useIsMobile } from '../../theme/useMediaQuery';
 import { useAuth } from '../auth/useAuth';
 import type { MeetingAction } from '../candidates/types';
 import { ActivityList } from './ActivityList';
 import { Detail, TypeDetail } from './Detail';
+import { calendarFileKey, useCalendarFile } from './queries';
 import { StatusTag } from './StatusTag';
 
 interface MeetingDetailsProps {
@@ -17,16 +21,33 @@ interface MeetingDetailsProps {
   /** In milliseconds. What can be done depends on whether the meeting has started or ended. */
   now: number;
   onAction: (action: MeetingAction) => void;
+  /** Before the calendar file is asked for: an answer that the meeting is gone takes this card away. */
+  onCalendarFile: () => void;
 }
 
 /** A meeting on the Candidate Summary page, with what this user may do with it (SPEC 4.4) */
-export function MeetingDetails({ meeting, now, onAction }: MeetingDetailsProps) {
+export function MeetingDetails({ meeting, now, onAction, onCalendarFile }: MeetingDetailsProps) {
   const { token } = theme.useToken();
   const isMobile = useIsMobile();
   const { user, can } = useAuth();
   const [isActivityOpen, setIsActivityOpen] = useState(false);
   const activityId = useId();
   const { id, title, startAt, endAt, status, type, interviewers, description, feedback } = meeting;
+  const client = useQueryClient();
+  const calendarFile = useCalendarFile(id);
+  // From the cache, not this card: the file may have been asked for on an earlier visit of the page.
+  const fileWaits = useMutationState({
+    filters: { mutationKey: calendarFileKey(id), status: 'pending' },
+    select: (mutation) => mutation.state.failureReason,
+  });
+  const isFileComing = fileWaits.length > 0;
+  const waking = useWaking(isFileComing, fileWaits[0] ?? null);
+  const saveCalendarFile = () => {
+    // Asks for the state right now: a fast second click comes before the button shows that it is busy.
+    if (client.isMutating({ mutationKey: calendarFileKey(id) }) > 0) return;
+    onCalendarFile();
+    calendarFile.mutate();
+  };
 
   const isActive = status !== 'CANCELLED';
   const hasStarted = Date.parse(startAt) <= now;
@@ -78,7 +99,7 @@ export function MeetingDetails({ meeting, now, onAction }: MeetingDetailsProps) 
       <Flex wrap align="center" gap={8} style={{ marginTop: 14 }}>
         {isActive && can('meeting:update') && <LinkButton size="small" to={`/meetings/${id}/edit`} {...label('Edit Meeting')} />}
         {isActive && !hasEnded && can('meeting:cancel') && <Button size="small" onClick={() => onAction('cancel')} {...label('Cancel Meeting')} />}
-        {isActive && !hasEnded && <Button size="small" href={`/api/meetings/${id}/ics`} download {...label('Add to Calendar')} />}
+        {isActive && !hasEnded && <Button size="small" loading={isFileComing} onClick={saveCalendarFile} {...label('Add to Calendar')} />}
         {isActive && hasStarted && mayGiveFeedback && <Button size="small" onClick={() => onAction('feedback')} {...label('Add Feedback')} />}
         <Button
           size="small"
@@ -94,6 +115,11 @@ export function MeetingDetails({ meeting, now, onAction }: MeetingDetailsProps) 
           <Button size="small" type="text" danger onClick={() => onAction('delete')} style={{ marginInlineStart: isMobile ? 0 : 'auto' }} {...label('Delete')} />
         )}
       </Flex>
+
+      {/* Under the buttons: empty, it takes no room, and it is there before it is read out */}
+      <div role="status" style={{ color: token.colorTextSecondary, marginTop: waking ? token.marginXS : 0 }}>
+        {waking && WAKING_MESSAGE}
+      </div>
 
       <div id={activityId}>
         {isActivityOpen && (
