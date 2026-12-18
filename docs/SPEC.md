@@ -739,7 +739,7 @@ Frontend container ใช้ `API_UPSTREAM` เพื่อระบุที่
 
 **CI (ทุก PR):** lint → typecheck → test → build Docker image → E2E
 
-**CD (เมื่อ merge เข้า `main`):** deploy บน Render เมื่อ CI ผ่านครบเท่านั้น
+**CD (เมื่อ merge เข้า `main`):** deploy บน Render เมื่อ CI ผ่านครบเท่านั้น โดยตั้ง Auto-Deploy ของทั้งสองบริการบน Render เป็น "After CI Checks Pass" ซึ่งรอให้ GitHub checks ของ commit นั้นบน `main` ผ่านก่อน
 
 ### Deploy online
 
