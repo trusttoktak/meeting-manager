@@ -1,6 +1,7 @@
 import { test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { OUT_DIR } from './env.ts';
+import { pictureOnceLoaded } from './loading.ts';
 import { folderOf, STEP_NOTE, stepTitle, type StepNote } from './notes.ts';
 import { placeOfPage, shotFile, STEP_PAGE_NOTE, type StepPageNote } from './shots.ts';
 
@@ -52,8 +53,9 @@ export const takeShot = async (page: Page, shot: string) => {
 };
 
 /**
- * One thing that the user does. It ends with a picture of the page, also when it fails, and leaves a note for the
- * report: what was done, what SPEC says should happen and where the picture is.
+ * One thing that the user does. It ends with a picture of the page once the page has finished loading, and fails when
+ * it does not (SPEC 10). A step that fails gets its picture at once. It leaves a note for the report: what was done,
+ * what SPEC says should happen and where the picture is.
  *
  * A step opens and closes no page or context: open them between steps. The report finds the picture of a step that ran
  * out of time by the place of its page among the open pages, as it was when the step started.
@@ -69,10 +71,13 @@ export async function step(page: Page, action: string, expected: string, body: (
   const where: StepPageNote = { n, place: placeOfPage(page) };
   info.annotations.push({ type: STEP_PAGE_NOTE, description: JSON.stringify(where) });
   await test.step(stepTitle(n, action), async () => {
+    let taken = false;
     try {
-      await body();
+      await pictureOnceLoaded(page, body, async () => {
+        taken = await takeShot(page, shot);
+      });
     } finally {
-      if (await takeShot(page, shot))
+      if (taken)
         await info.attach(stepTitle(n, action), {
           path: shotFile(OUT_DIR, shot),
           contentType: 'image/png',

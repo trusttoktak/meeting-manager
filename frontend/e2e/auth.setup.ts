@@ -11,8 +11,16 @@ import {
   saveRun,
 } from './support/env.ts';
 import { SPEC_NOTE } from './support/notes.ts';
+import { missedLoading } from './support/self-check.ts';
 import { step } from './support/step.ts';
 import { expectDashboard, logIn, newPassword, openAs } from './support/users.ts';
+
+// First the wait before each picture shows that it finds a page that is still loading, before the first picture of the
+// run (SPEC 10): otherwise a picture of a page that loads could stand for a step that passed.
+setup.beforeAll(async ({ browser }) => {
+  const missed = await missedLoading(browser);
+  if (missed.length > 0) throw new Error(`The wait before each picture missed pages that are still loading: ${missed.join('; ')}.`);
+});
 
 /**
  * Logs in once for each role and keeps the sessions for the tests. The interviewer is new in each run, so that the

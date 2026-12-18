@@ -153,5 +153,8 @@ describe('reportSheets', () => {
     // Some rows have none, and the summary must not say that every row has one.
     expect(text).toContain('None');
     expect(text).toContain('a size that did not run, or a step or size whose picture could not be taken');
+    // Each picture waits for its page to finish loading, and a page that does not fails its step (SPEC 10).
+    expect(text).toContain('finished loading');
+    expect(text).toContain('still loading after 15 s');
   });
 });

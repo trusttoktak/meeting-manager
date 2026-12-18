@@ -1,6 +1,7 @@
-import type { Page } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
 import { watchErrors } from './console.ts';
 import { measureContrast, overflowOf } from './contrast.ts';
+import { loadingOnPage, pictureOnceLoaded, waitForLoaded } from './loading.ts';
 
 /**
  * Pages with faults that are known, so that the checks of E2E-4 show that they find them before they measure the app.
@@ -35,6 +36,43 @@ const ERRORS =
 
 /** A site that only the test answers, for a request that the server refuses, as /auth/me did before SPEC 8 changed */
 const REFUSING = 'http://self-check.test';
+
+/** Pages that never finish loading, which the wait before a picture must not take as loaded (SPEC 10) */
+const LOADING: [string, string][] = [
+  ['<div aria-busy="true" aria-label="Loading" role="region">Loading</div>', 'a part marked busy'],
+  ['<div class="ant-spin ant-spin-spinning"><span class="ant-spin-dot">Turning</span></div>', 'a spinner'],
+  ['<div class="ant-skeleton ant-skeleton-active"><div class="ant-skeleton-section">Gray bars</div></div>', 'a skeleton'],
+  ['<span class="anticon anticon-loading anticon-spin" role="img">Turning</span>', 'a turning icon'],
+];
+
+/** A page that has loaded, with a spinner that is hidden and a part that is no longer busy */
+const LOADED = '<p>Loaded</p><div class="ant-spin ant-spin-spinning" style="display: none">Hidden</div><div aria-busy="false">Done</div>';
+
+/** A site that only the test answers: one of its requests gets no answer, and one gets it a moment later */
+const LOADING_SITE = 'http://self-check-loading.test';
+
+/** A page that waits for a request that gets no answer */
+const SILENT = "<p>Waiting</p><script>fetch('/never')</script>";
+
+/**
+ * A search as the app does it (SPEC 4.2): it starts a moment after the step has ended, turns an icon and shows its
+ * results when its answer comes.
+ */
+const SEARCH = `<button>Search</button><p id="result"></p><script>
+document.querySelector('button').addEventListener('click', () => setTimeout(() => {
+  const icon = document.createElement('span');
+  icon.className = 'anticon anticon-loading anticon-spin';
+  icon.textContent = 'Searching';
+  document.body.append(icon);
+  fetch('/late').then(() => {
+    icon.remove();
+    document.querySelector('#result').textContent = 'Results';
+  });
+}, 300));
+</script>`;
+
+/** Short, so that the checks are quick, and long enough for a page to be quiet */
+const QUICK = 1500;
 
 const html = (body: string) => `<!doctype html><html><head><style>${STYLE}</style></head><body>${body}</body></html>`;
 
@@ -79,6 +117,83 @@ export async function missedFaults(page: Page): Promise<string[]> {
   await page.unroute(`${REFUSING}/**`);
   if (!refused.some((error) => error.startsWith('Failed to load resource') && error.includes('401') && error.includes('/refused'))) {
     missed.push(`a request that the server refused with 401 was not found${refused.length > 0 ? `, only ${refused.join('; ')}` : ''}`);
+  }
+
+  return missed;
+}
+
+/**
+ * What the wait before each picture missed, or nothing when it found every page that is still loading and passed the
+ * pages that have loaded (SPEC 10). It goes the way of each step and each size: the step, the wait, then the picture.
+ */
+export async function missedLoading(browser: Browser): Promise<string[]> {
+  const missed: string[] = [];
+
+  /** Does a step, then takes its pictures once the page has loaded: what each showed, and how the step ended */
+  const pictured = async (page: Page, body: () => Promise<unknown>, timeout = QUICK) => {
+    const pictures: { text: string; loading: string[] }[] = [];
+    const shoot = async () => {
+      pictures.push({ text: await page.locator('body').innerText(), loading: await page.evaluate(loadingOnPage) });
+    };
+    const ended = await pictureOnceLoaded(
+      page,
+      async () => {
+        await body();
+      },
+      shoot,
+      { timeout },
+    ).then(
+      () => 'Loaded',
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+    return { ended, pictures };
+  };
+
+  /** A page of the site that only the test answers */
+  const open = async () => {
+    const page = await browser.newPage();
+    await page.route(`${LOADING_SITE}/**`, async (route) => {
+      const url = route.request().url();
+      // No answer, ever
+      if (url.endsWith('/never')) return;
+      if (url.endsWith('/late')) {
+        await new Promise((done) => setTimeout(done, 300));
+        await route.fulfill({ json: { found: 1 } });
+        return;
+      }
+      await route.fulfill({ contentType: 'text/html', body: html(url.endsWith('/search') ? SEARCH : SILENT) });
+    });
+    return page;
+  };
+
+  const page = await open();
+  try {
+    for (const [body, what] of LOADING) {
+      const { ended, pictures } = await pictured(page, () => page.setContent(html(body)));
+      if (!ended.startsWith('The page was still loading') || !ended.includes(what)) missed.push(`a page with ${what} that never stops was taken as loaded: ${ended}`);
+      else if (pictures.length === 0) missed.push(`a page with ${what} that never stops got no picture`);
+    }
+
+    const loaded = await pictured(page, () => page.setContent(html(LOADED)));
+    if (loaded.ended !== 'Loaded' || loaded.pictures.length !== 1) missed.push(`a page that has loaded should get one picture, not ${loaded.pictures.length}: ${loaded.ended}`);
+
+    await page.goto(`${LOADING_SITE}/search`);
+    await waitForLoaded(page);
+    const search = await pictured(page, () => page.getByRole('button', { name: 'Search' }).click(), 3 * QUICK);
+    const last = search.pictures.at(-1);
+    if (search.ended !== 'Loaded' || !last?.text.includes('Results') || last.loading.length > 0)
+      missed.push(`a search that starts a moment after the step was pictured before its results came: ${search.ended}, ${JSON.stringify(last)}`);
+  } finally {
+    await page.close();
+  }
+
+  // On a page of its own, whose requests nothing watched before: a step counts the requests that it starts itself
+  const fresh = await open();
+  try {
+    const silent = await pictured(fresh, () => fresh.goto(`${LOADING_SITE}/silent`));
+    if (!silent.ended.includes('a request to /never')) missed.push(`a request with no answer was taken as loaded: ${silent.ended}`);
+  } finally {
+    await fresh.close();
   }
 
   return missed;

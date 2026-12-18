@@ -14,6 +14,7 @@ import {
   SPEC_NOTE,
   type LayoutNote,
 } from './support/notes.ts';
+import { pictureOnceLoaded, waitForLoaded } from './support/loading.ts';
 import { missedFaults } from './support/self-check.ts';
 import { shotPath, takeShot } from './support/step.ts';
 
@@ -66,28 +67,42 @@ async function check(page: Page, { page: name, path, heading, then }: Case) {
           const shot = shotPath(`${name} ${width} ${theme}`);
           const note: LayoutNote = { page: name, width, theme, overflow: 0, checked: 0, lowest: null, low: [], unmeasured: [], consoleErrors: [], shot };
           try {
-            await page.setViewportSize({ width, height: 800 });
-            await page.emulateMedia({ colorScheme: theme });
-            await page.goto(path());
-            await expect(page.getByRole('heading', { name: heading(), exact: true })).toBeVisible();
-            // The theme that the app took, which a theme chosen earlier could override
-            await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-            await expect(page.getByRole('region', { name: 'Loading' })).toHaveCount(0);
-            await then?.(page);
-            await page.waitForLoadState('networkidle');
-            // antd fades things in, and a text halfway there reads lighter than it is.
-            await page.waitForTimeout(400);
-            note.overflow = await page.evaluate(overflowOf);
-            const contrast = await page.evaluate(measureContrast, MINIMUM);
-            note.checked = contrast.checked;
-            note.lowest = contrast.lowest;
-            note.low = contrast.low.map((low) => `"${low.text}" ${low.ratio}:1, ${low.color} on ${low.background}`);
-            note.unmeasured = contrast.unmeasured;
+            // Measured and pictured once the page has finished loading, or the size fails (SPEC 10). A size that fails
+            // gets its picture at once.
+            await pictureOnceLoaded(
+              page,
+              async () => {
+                await page.setViewportSize({ width, height: 800 });
+                await page.emulateMedia({ colorScheme: theme });
+                await page.goto(path());
+                await expect(page.getByRole('heading', { name: heading(), exact: true })).toBeVisible();
+                // The theme that the app took, which a theme chosen earlier could override
+                await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+                if (then) {
+                  await waitForLoaded(page);
+                  await then(page);
+                }
+              },
+              async () => {
+                await takeShot(page, shot);
+              },
+              {
+                measure: async () => {
+                  // antd fades things in, and a text halfway there reads lighter than it is.
+                  await page.waitForTimeout(400);
+                  note.overflow = await page.evaluate(overflowOf);
+                  const contrast = await page.evaluate(measureContrast, MINIMUM);
+                  note.checked = contrast.checked;
+                  note.lowest = contrast.lowest;
+                  note.low = contrast.low.map((low) => `"${low.text}" ${low.ratio}:1, ${low.color} on ${low.background}`);
+                  note.unmeasured = contrast.unmeasured;
+                },
+              },
+            );
           } catch (error) {
             note.error = error instanceof Error ? error.message : String(error);
             throw error;
           } finally {
-            await takeShot(page, shot);
             note.consoleErrors = takeErrors();
             test.info().annotations.push({ type: LAYOUT_NOTE, description: JSON.stringify(note) });
           }

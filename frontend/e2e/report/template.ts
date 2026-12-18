@@ -1,3 +1,4 @@
+import { LOADING_TIMEOUT } from '../support/loading.ts';
 import { NOT_TESTED } from './not-tested.ts';
 import { isPng, type Cell, type Sheet } from './xlsx.ts';
 
@@ -129,7 +130,7 @@ export function reportSheets(summary: Summary, paths: PathRow[], steps: StepRow[
         ],
         [
           label('Pictures'),
-          'Each step and each layout check shows its picture beside its row, in this file. A step that failed shows the page as it failed, also when its test ran out of time. A row says None where there is no picture: a size that did not run, or a step or size whose picture could not be taken. The file keeps each picture at full size: drag a corner of a picture to make it larger.',
+          `Each step and each layout check shows its picture beside its row, in this file. Each picture is taken once its page has finished loading: a step or size whose page was still loading after ${LOADING_TIMEOUT / 1000} s failed. A step that failed shows the page as it failed, also when its test ran out of time. A row says None where there is no picture: a size that did not run, or a step or size whose picture could not be taken. The file keeps each picture at full size: drag a corner of a picture to make it larger.`,
         ],
       ],
     },
