@@ -948,7 +948,7 @@ describe('a server that is waking up (SPEC 10)', () => {
     server.use(http.get('/api/interviewers', wait));
     await open();
     expect(screen.queryByText(waking)).not.toBeInTheDocument();
-    expect(await screen.findByText(waking, undefined, { timeout: 7000 })).toBeInTheDocument();
+    expect(await screen.findByText(waking)).toBeInTheDocument();
   });
 
   it('is mentioned above the button while saving', async () => {
@@ -957,7 +957,7 @@ describe('a server that is waking up (SPEC 10)', () => {
     await fillMeeting();
     server.use(http.post('/api/meetings', wait));
     await userEvent.click(submitButton());
-    expect(await screen.findByText(waking, undefined, { timeout: 7000 })).toBeInTheDocument();
+    expect(await screen.findByText(waking)).toBeInTheDocument();
   });
 
   it('is mentioned while one picked as closed loads again, which is tried again by itself', async () => {
@@ -968,7 +968,7 @@ describe('a server that is waking up (SPEC 10)', () => {
     server.use(http.get('/api/candidates/:id', () => new HttpResponse(null, { status: 503 }), { once: true }));
     await userEvent.click(found);
     expect(await screen.findByText(waking)).toBeInTheDocument();
-    await waitFor(() => expect(field('Candidate Email')).toHaveValue('ivy@example.com'), { timeout: 7000 });
+    await waitFor(() => expect(field('Candidate Email')).toHaveValue('ivy@example.com'));
     expect(screen.queryByText(waking)).not.toBeInTheDocument();
   });
 
@@ -976,7 +976,7 @@ describe('a server that is waking up (SPEC 10)', () => {
     await open();
     server.use(http.get('/api/candidates', wait));
     await userEvent.type(choice('Candidate Name'), 'ali');
-    expect(await screen.findByText(waking, undefined, { timeout: 7000 })).toBeInTheDocument();
+    expect(await screen.findByText(waking)).toBeInTheDocument();
   });
 });
 

@@ -108,7 +108,7 @@ describe('cancelling and deleting a meeting (SPEC 4.4, 4.5)', () => {
     server.use(http.get('/api/candidates/:id', () => new HttpResponse(null, { status: 503 })));
     await userEvent.click(ask.getByRole('button', { name: 'Delete' }));
     expect(await screen.findByText('Meeting deleted')).toBeInTheDocument();
-    await waitFor(noDialog, { timeout: 4000 });
+    await waitFor(noDialog);
   });
 
   it('does not ask for the activity of a meeting that is gone', async () => {
@@ -134,7 +134,7 @@ describe('cancelling and deleting a meeting (SPEC 4.4, 4.5)', () => {
     server.use(http.get('/api/candidates/:id', async () => { await gate; }));
     await userEvent.click(ask.getByRole('button', { name: 'Cancel Meeting' }));
     await screen.findByText('Meeting cancelled');
-    await waitFor(noDialog, { timeout: 4000 });
+    await waitFor(noDialog);
     expect(card(NEXT).getByRole('button', { name: /^Cancel Meeting/ })).toHaveFocus();
     answer();
     await waitFor(() => expect(titles(section('Meeting Info'))).not.toContain(NEXT));
@@ -458,6 +458,6 @@ describe('the outcome of a candidate (SPEC 4.4)', () => {
     server.use(http.put('/api/candidates/:id/outcome', () => new Promise<never>(() => {})));
     await choose('Passed');
     expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
-    expect(await screen.findByText(WAKING, undefined, { timeout: 7000 })).toBeInTheDocument();
+    expect(await screen.findByText(WAKING)).toBeInTheDocument();
   });
 });

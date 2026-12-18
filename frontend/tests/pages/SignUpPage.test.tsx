@@ -93,7 +93,7 @@ describe('signing up (SPEC 3, 4.6)', () => {
     await userEvent.click(signUpButton());
     await screen.findByRole('heading', { name: 'Waiting for approval', level: 1 });
     const holdsPassword = () => queryClient.getMutationCache().getAll().some((mutation) => JSON.stringify(mutation.state.variables ?? null).includes(GOOD));
-    await waitFor(() => expect(holdsPassword()).toBe(false), { timeout: 3000 });
+    await waitFor(() => expect(holdsPassword()).toBe(false));
   });
 
   it('asks for every field before sending anything', async () => {
@@ -282,7 +282,7 @@ describe('signing up (SPEC 3, 4.6)', () => {
     await open();
     await fill();
     await userEvent.click(signUpButton());
-    expect(await screen.findByText(WAKING_MESSAGE, undefined, { timeout: 7000 })).toBeInTheDocument();
+    expect(await screen.findByText(WAKING_MESSAGE)).toBeInTheDocument();
   });
 
   it('asks before leaving with something typed, but not after signing up', async () => {
