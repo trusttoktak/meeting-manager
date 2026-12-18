@@ -387,9 +387,8 @@ Browser ติดต่อกับ nginx เพียงจุดเดีย�
 ```text
 meeting-manager/
 ├─ backend/    src/modules/{auth,users,meetings,candidates}, prisma/, tests/
-├─ frontend/   src/{pages,features,components,api}, tests/
+├─ frontend/   src/{pages,features,components,api}, tests/, e2e/
 ├─ docs/       SPEC.md, openapi.yaml, wireframes/, design/, audits/
-├─ e2e/
 ├─ .github/workflows/
 ├─ docker-compose.yml
 └─ README.md
@@ -714,7 +713,7 @@ Frontend container ใช้ `API_UPSTREAM` เพื่อระบุที่
 | Backend integration | ทุก endpoint และกติกา R1–R14 บน PostgreSQL จริง รวมกรณีจองพร้อมกัน และสิทธิ์ของทั้งสอง role |
 | Responsive และธีม | Playwright เปิดทุกหน้าที่ 360, 768 และ 1280px ทั้งธีมสว่างและมืด ต้องไม่มี scroll แนวนอนและตัวอักษรต้องอ่านได้ชัดเจน และเส้นทาง E2E ของ Recruiter ต้องผ่านที่ 360px ด้วย |
 | Frontend component | ฟอร์ม, กติกาของรหัสผ่านและ Confirm Password, การแสดง error, session หมดอายุ, ปุ่มตามสถานะนัดหมายและตาม role |
-| E2E | 3 เส้นทาง: ลงทะเบียน → Recruiter อนุมัติ → login ได้, Recruiter login → สร้าง → แก้ไข → ยกเลิก → ลบ และ Interviewer login → เห็นนัดหมายของตนเอง → ให้ feedback |
+| E2E | 3 เส้นทาง: ลงทะเบียน → Recruiter อนุมัติ → login ได้, Recruiter login → สร้าง → แก้ไข → ยกเลิก → ลบ และ Interviewer login → เห็นนัดหมายของตนเอง → ให้ feedback โดย Frontend เขียนหลังพัฒนาทุกฟีเจอร์เสร็จ ไว้ใน `frontend/e2e/` และรันด้วย `npm run test:e2e` แยกจาก `npm test` กับระบบที่รันผ่าน Compose เท่านั้น ห้ามรันกับเว็บไซต์ที่ deploy แล้ว ทุกขั้นตอนเก็บภาพหน้าจอเป็นหลักฐาน และออกรายงาน Excel พร้อมรายการสิ่งที่ไม่ได้ทดสอบ |
 
 **ในเครื่อง:** รัน `docker compose up --build` แล้วเปิด `http://localhost:8080` ระบบรัน migration และเพิ่มข้อมูลตัวอย่างโดยอัตโนมัติ
 
@@ -741,8 +740,8 @@ Frontend container ใช้ `API_UPSTREAM` เพื่อระบุที่
 | ผู้รับผิดชอบ | หน้าที่ | ขอบเขตการแก้ไข |
 |---|---|---|
 | Agent Backend | API, database, seed, test และ Dockerfile ของ backend | `backend/` |
-| Agent Frontend | หน้าจอ, test, nginx และ Dockerfile ของ frontend | `frontend/` |
-| Lead | spec, `openapi.yaml`, Compose, CI/CD, E2E, README, การรวมงาน และการจัดให้มีผู้ตรวจสอบอิสระที่ไม่ได้เขียนโค้ด | ส่วนที่เหลือทั้งหมด |
+| Agent Frontend | หน้าจอ, test, E2E, nginx และ Dockerfile ของ frontend | `frontend/` |
+| Lead | spec, `openapi.yaml`, Compose, CI/CD รวมขั้น E2E ใน CI, README, การรวมงาน และการจัดให้มีผู้ตรวจสอบอิสระที่ไม่ได้เขียนโค้ด | ส่วนที่เหลือทั้งหมด |
 
 1. **เตรียมการ:** Lead แปลงหัวข้อ 8 เป็น `openapi.yaml`, ตั้ง git repo, จัดทำใบงานให้ agent ทั้งสอง และทดลอง deploy แอปเปล่า
 2. **พัฒนาคู่ขนาน:** Backend พัฒนาตาม contract ส่วน Frontend ใช้ API จำลอง (MSW) จาก contract เดียวกัน จึงไม่ต้องรอกัน
@@ -755,6 +754,7 @@ Frontend container ใช้ `API_UPSTREAM` เพื่อระบุที่
 |---|---|
 | A: ต้องเสร็จก่อน | CRUD, pagination, login, role, ผู้สัมภาษณ์, การป้องกันเวลาทับซ้อน, feedback, ธีมสว่าง / มืด และ deploy ได้จริง |
 | B: เพิ่มทีละรายการตามลำดับ | การลงทะเบียนและอนุมัติ → การตรวจสอบเวลาว่าง → ผลผู้สมัคร → การเพิ่มลงปฏิทิน → ปฏิทินรายเดือนของผู้ใช้ (หัวข้อ 13 ข้อ 12 หากเสร็จก่อนวันที่ 19 ธ.ค.) → หน้าจอประวัติการแก้ไข |
+| E2E | หลังพัฒนาทุกฟีเจอร์เสร็จ รวมปฏิทินรายเดือน |
 
 หยุดเพิ่มฟีเจอร์หลังวันจันทร์ 21 ธ.ค. เพื่อสำรองสองวันสำหรับ audit, แก้ไขข้อผิดพลาด, README และ deploy รอบสุดท้าย หากไม่ทันกำหนด ให้ตัดจากท้ายชุด B ขึ้นมา และย้ายไปเป็นแผนพัฒนาต่อใน README
 
