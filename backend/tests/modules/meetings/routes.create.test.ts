@@ -297,6 +297,25 @@ describe('POST /api/meetings: overlaps', () => {
     expect(errorOf(response).code).toBe('CANDIDATE_OVERLAP');
   });
 
+  it('R12 comes before R3 when both are broken', async () => {
+    const closed = await createCandidate(db, 'Closed', { outcome: 'PASSED' });
+    const { startAt, endAt } = slot();
+    await createMeeting(db, { candidateId: closed.id, createdById: recruiter.id, startAt, endAt });
+    const response = await book({ candidateId: closed.id, ...slot() });
+    expect(response.status).toBe(409);
+    expect(errorOf(response).code).toBe('CANDIDATE_CLOSED');
+  });
+
+  it('R14 comes before R8 when both are broken', async () => {
+    const { startAt, endAt } = slot();
+    await createMeeting(db, { candidateId: alice.id, createdById: recruiter.id, startAt, endAt, interviewerIds: [dan.id] });
+    const newAlice = { name: 'Alice B', email: 'ALICE@example.com', position: 'QA_ENGINEER' };
+    const response = await book({ candidate: newAlice, ...slot(), interviewerIds: [dan.id] });
+    expect(response.status).toBe(409);
+    expect(errorOf(response).code).toBe('CANDIDATE_EXISTS');
+    expect(await db.candidate.count()).toBe(1);
+  });
+
   it('R3: lets one of many simultaneous bookings through and answers 409 to the rest', async () => {
     for (let round = 0; round < 3; round++) {
       const times = slot(24 + round * 2);

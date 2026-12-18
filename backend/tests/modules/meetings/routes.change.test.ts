@@ -206,6 +206,16 @@ describe('PATCH /api/meetings/:id', () => {
     await patch(meeting.id, { startAt: hoursFromNow(-1) }).expect(400);
   });
 
+  it('R4 comes after a 400 about interviewerIds', async () => {
+    const meeting = await meetingAt(24, 25, { status: 'CANCELLED' });
+    const disabled = await createUser(db, 'Gone', { status: 'DISABLED' });
+    for (const id of [UNKNOWN_ID, disabled.id]) {
+      const response = await patch(meeting.id, { interviewerIds: [id] });
+      expect(response.status).toBe(400);
+      expect(fieldsOf(response)).toEqual(['interviewerIds']);
+    }
+  });
+
   it('R4: does not bring back a meeting that is being cancelled at the same moment', async () => {
     const meeting = await meetingAt(24);
     const response = await duringUncommitted(
@@ -375,6 +385,12 @@ describe('POST /api/meetings/:id/feedback', () => {
     await feedback(meeting.id, good, recruiter).expect(201);
   });
 
+  it('R9 comes after 404: answers 404 to an interviewer when the meeting does not exist', async () => {
+    const response = await feedback(UNKNOWN_ID, good, dan);
+    expect(response.status).toBe(404);
+    expect(codeOf(response)).toBe('NOT_FOUND');
+  });
+
   it('R9: rejects an interviewer who is being removed at the same moment', async () => {
     const meeting = await meetingAt(-1, 1, { interviewerIds: [dan.id] });
     const response = await duringUncommitted(
@@ -410,6 +426,16 @@ describe('POST /api/meetings/:id/feedback', () => {
     );
     expect(codeOf(response)).toBe('MEETING_CANCELLED');
     expect(await db.feedback.count()).toBe(0);
+  });
+
+  it('R4 and R6 come after a 400 about the body', async () => {
+    const cancelled = await meetingAt(-2, -1, { status: 'CANCELLED', interviewerIds: [dan.id] });
+    const notStarted = await meetingAt(2, 3, { interviewerIds: [dan.id] });
+    for (const meeting of [cancelled, notStarted]) {
+      const response = await feedback(meeting.id, { rating: 0, comment: 'x' }, dan);
+      expect(response.status).toBe(400);
+      expect(fieldsOf(response)).toEqual(['rating']);
+    }
   });
 
   it.each([

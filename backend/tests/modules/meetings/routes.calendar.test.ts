@@ -116,6 +116,15 @@ describe('GET /api/meetings/:id/ics', () => {
     expect((await physicalLines()).join('|')).toContain(`|SUMMARY:${fits}| yz|`);
   });
 
+  it('counts both bytes of an escape when it folds a line', async () => {
+    // The escaped comma would take bytes 75 and 76 of the line, so a fold has to fall at or before it.
+    const [before, after] = ['x'.repeat(75 - 'SUMMARY:'.length - 1), 'y'.repeat(10)];
+    await change({ title: `${before},${after}` });
+    const lines = await physicalLines();
+    expect(Math.max(...lines.map((line) => Buffer.byteLength(line)))).toBeLessThanOrEqual(75);
+    expect(await valueOf('SUMMARY')).toEqual([`${before}\\,${after}`]);
+  });
+
   it.each([
     ['Thai', 'สัมภาษณ์รอบที่สอง '.repeat(11).trim()],
     ['emoji', `x${'👩‍💻🎉'.repeat(28)}`],
