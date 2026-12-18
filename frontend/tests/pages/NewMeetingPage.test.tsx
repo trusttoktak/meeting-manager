@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
+import { NavigationType } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { MeetingCreateInput } from '../../src/api/types';
 import { db, ids, signInAs } from '../../src/mocks/db';
@@ -29,6 +30,35 @@ function recordBookings() {
 }
 
 const idOf = (name: string) => db.candidates.find((candidate) => candidate.name === name)?.id ?? '';
+
+/** Holds the answers about one candidate until they are let go. answer() waits until they have reached the page. */
+function holdCandidates() {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const held = {
+    asked: 0,
+    answered: 0,
+    answer: async () => {
+      release();
+      await waitFor(() => expect(held.answered).toBe(held.asked));
+      // What the page does with the answers
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    },
+  };
+  server.use(http.get('/api/candidates/:id', async () => { held.asked += 1; await gate; }));
+  server.events.on('response:mocked', ({ request }) => {
+    if (/\/api\/candidates\/[^/]+$/.test(new URL(request.url).pathname)) held.answered += 1;
+  });
+  return held;
+}
+
+/** Someone else reopens the candidate. */
+function reopen(name: string) {
+  const candidate = db.candidates.find((item) => item.name === name);
+  if (!candidate) throw new Error(`No ${name}`);
+  candidate.outcome = 'IN_PROGRESS';
+  return candidate;
+}
 const ALICE = 'Alice · alice@example.com · Software Engineer';
 
 describe('booking a meeting (SPEC 4.3)', () => {
@@ -309,16 +339,174 @@ describe('the candidate of a booking (SPEC 4.3)', () => {
     expect(currentPath()).toBe('/meetings/new');
   });
 
-  it('R12: asks when Back goes to the form of one who was reopened after being picked from the list', async () => {
-    const { router, currentPath } = await open();
+  it('R12: picks one who was reopened after the list was loaded, in the same form, with what was entered (SPEC 4.3)', async () => {
+    const bodies = recordBookings();
+    const { currentPath } = await open();
+    await userEvent.type(field('Title'), 'Round 2');
+    await fillMeeting();
+    await userEvent.type(choice('Candidate Name'), 'iv');
+    const found = await findOption(/^Ivy · .* · Passed · Reopen to schedule$/);
+    const ivy = reopen('Ivy');
+    await userEvent.click(found);
+    await waitFor(() => expect(field('Candidate Email')).toHaveValue('ivy@example.com'));
+    expect(field('Candidate Email')).toBeDisabled();
+    expect(choice('Candidate Name')).toHaveValue('Ivy');
+    expect(field('Title')).toHaveValue('Round 2');
+    expect(field('Date')).toHaveValue('Dec 20, 2026');
+    expect(screen.queryByRole('dialog', { name: 'Leave without saving?' })).not.toBeInTheDocument();
+    expect(currentPath()).toBe('/meetings/new');
+    await userEvent.click(submitButton());
+    await waitFor(() => expect(currentPath()).toBe(`/candidates/${ivy.id}`));
+    expect(bodies).toEqual([expect.objectContaining({ candidateId: ivy.id, title: 'Round 2' })]);
+  });
+
+  it('R12: opens the page of one picked as closed when they cannot be loaded again, as before', async () => {
+    const { currentPath } = await open();
+    await userEvent.type(choice('Candidate Name'), 'Ivy');
+    const found = await findOption(/^Ivy · /);
+    server.use(http.get('/api/candidates/:id', () => HttpResponse.json({ error: { code: 'INTERNAL_ERROR', message: 'x' } }, { status: 500 }), { once: true }));
+    await userEvent.click(found);
+    expect(await screen.findByText('Reopen this candidate to schedule a meeting')).toBeInTheDocument();
+    expect(currentPath()).toBe(`/candidates/${idOf('Ivy')}`);
+  });
+
+  it('R12: does not pick one who was reopened when the name was changed while they were loaded again', async () => {
+    const { currentPath } = await open();
+    await userEvent.type(choice('Candidate Name'), 'Ivy');
+    const found = await findOption(/^Ivy · /);
+    reopen('Ivy');
+    const held = holdCandidates();
+    await userEvent.click(found);
+    await waitFor(() => expect(held.asked).toBe(1));
+    await userEvent.type(choice('Candidate Name'), ' Nina');
+    await held.answer();
+    expect(choice('Candidate Name')).toHaveValue('Ivy Nina');
+    expect(field('Candidate Email')).toBeEnabled();
+    expect(field('Candidate Email')).toHaveValue('');
+    expect(currentPath()).toBe('/meetings/new');
+  });
+
+  it('R12: shows that one picked as closed is loaded again, and stays where the user went meanwhile', async () => {
+    const { router } = await open();
+    const page = () => router.state.location.pathname;
+    await userEvent.type(choice('Candidate Name'), 'Ivy');
+    const found = await findOption(/^Ivy · /);
+    expect(screen.queryByLabelText('loading')).not.toBeInTheDocument();
+    const held = holdCandidates();
+    await userEvent.click(found);
+    await waitFor(() => expect(held.asked).toBe(1));
+    // The name field turns, and tells a screen reader that it is busy.
+    expect(screen.getByLabelText('loading')).toBeInTheDocument();
+    expect(choice('Candidate Name')).toHaveAttribute('aria-busy', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    // A name was entered.
+    const ask = await screen.findByRole('dialog', { name: 'Leave without saving?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(page()).toBe('/'));
+    await held.answer();
+    expect(page()).toBe('/');
+    expect(screen.queryByRole('dialog', { name: 'Leave without saving?' })).not.toBeInTheDocument();
+  });
+
+  it('R12: follows only the last pick when one picked as closed is picked again while loaded again', async () => {
+    const { router } = await open();
+    const pushed: string[] = [];
+    router.subscribe(({ historyAction, location }) => {
+      if (historyAction === NavigationType.Push) pushed.push(location.pathname + location.search);
+    });
+    await userEvent.type(choice('Candidate Name'), 'Ivy');
+    const held = holdCandidates();
+    await userEvent.click(await findOption(/^Ivy · /));
+    await waitFor(() => expect(held.asked).toBe(1));
+    await userEvent.click(choice('Candidate Name'));
+    await userEvent.click(await findOption(/^Ivy · /));
+    await held.answer();
+    expect(await screen.findByText('Reopen this candidate to schedule a meeting')).toBeInTheDocument();
+    expect(pushed).toEqual([`/meetings/new?candidateId=${idOf('Ivy')}`]);
+  });
+
+  it.each([
+    ['with', 'Round 2'],
+    ['without', ''],
+  ])('R12: leaves for where the user chose, %s something about the meeting, when one picked as closed is still closed', async (_, title) => {
+    const { router } = await open();
+    const where = () => router.state.location.pathname + router.state.location.search;
+    if (title) await userEvent.type(field('Title'), title);
+    await userEvent.type(choice('Candidate Name'), 'Ivy');
+    const found = await findOption(/^Ivy · /);
+    const held = holdCandidates();
+    await userEvent.click(found);
+    await waitFor(() => expect(held.asked).toBe(1));
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    const ask = within(await screen.findByRole('dialog', { name: 'Leave without saving?' }));
+    await held.answer();
+    // Still asking about going back, not about the page of the candidate
+    expect(screen.getByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+    expect(where()).toBe('/meetings/new');
+    await userEvent.click(ask.getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
+  it.each([
+    ['with', 'Round 2'],
+    ['without', ''],
+  ])('R12: goes to Login without asking or a detour, %s something about the meeting, when the session ended before one picked as closed loaded again (SPEC 4)', async (_, title) => {
+    const { router } = await open();
+    const went: string[] = [];
+    router.subscribe(({ location }) => went.push(location.pathname + location.search));
+    // Also a dialog that is gone again by the time the page has settled
+    let asked = false;
+    const watch = new MutationObserver(() => {
+      if (screen.queryByRole('dialog', { name: 'Leave without saving?' })) asked = true;
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    if (title) await userEvent.type(field('Title'), title);
+    await userEvent.type(choice('Candidate Name'), 'Ivy');
+    const found = await findOption(/^Ivy · /);
+    signInAs(null);
+    await userEvent.click(found);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    watch.disconnect();
+    expect(went.filter((place) => place.includes('candidateId'))).toEqual([]);
+    expect(asked).toBe(false);
+  });
+
+  it('R12: cannot book while one picked as closed loads again, and then books them', async () => {
+    const bodies = recordBookings();
+    const { currentPath } = await open();
+    await fillMeeting();
+    await userEvent.type(field('Candidate Email'), 'nina@example.com');
+    await pick('Position', 'QA Engineer');
+    await userEvent.type(choice('Candidate Name'), 'Ivy');
+    const found = await findOption(/^Ivy · /);
+    const ivy = reopen('Ivy');
+    const held = holdCandidates();
+    await userEvent.click(found);
+    await waitFor(() => expect(held.asked).toBe(1));
+    expect(submitButton()).toBeDisabled();
+    await held.answer();
+    await waitFor(() => expect(field('Candidate Email')).toHaveValue('ivy@example.com'));
+    expect(submitButton()).toBeEnabled();
+    expect(choice('Candidate Name')).not.toHaveAttribute('aria-busy', 'true');
+    await userEvent.click(submitButton());
+    await waitFor(() => expect(currentPath()).toBe(`/candidates/${ivy.id}`));
+    expect(bodies).toEqual([expect.objectContaining({ candidateId: ivy.id })]);
+  });
+
+  it('R12: asks when Back goes to the form of one who was closed when picked and reopened just after', async () => {
+    const { router } = await open();
     await userEvent.type(choice('Candidate Name'), 'Ivy');
     const found = await findOption(/^Ivy · /);
     const ivy = db.candidates.find((candidate) => candidate.name === 'Ivy');
     if (!ivy) throw new Error('No Ivy');
-    ivy.outcome = 'IN_PROGRESS';
+    // Someone reopens Ivy right after the form has loaded her again.
+    let answers = 0;
+    server.events.on('response:mocked', ({ request }) => {
+      if (new URL(request.url).pathname === `/api/candidates/${ivy.id}` && (answers += 1) === 1) ivy.outcome = 'IN_PROGRESS';
+    });
     await userEvent.click(found);
+    await waitFor(() => expect(router.state.location.search).toBe(`?candidateId=${ivy.id}`));
     await waitFor(() => expect(choice('Candidate Name')).toHaveValue('Ivy'));
-    expect(currentPath()).toBe(`/meetings/new?candidateId=${ivy.id}`);
     await act(() => router.navigate('/meetings/new'));
     await waitFor(() => expect(choice('Candidate Name')).toHaveValue(''));
     await userEvent.type(choice('Candidate Name'), 'Nina');
@@ -377,6 +565,31 @@ describe('the candidate of a booking (SPEC 4.3)', () => {
     await userEvent.click(submitButton());
     expect(await screen.findByText('Meeting booked')).toBeInTheDocument();
     expect(bodies[1]).toMatchObject({ candidateId: ids.alice, title: 'Round 3' });
+  });
+
+  it('R14: keeps the candidate of Use this candidate when one picked as closed before it was loaded again', async () => {
+    const { router } = await open();
+    await fillNewCandidate();
+    await userEvent.clear(field('Candidate Email'));
+    await userEvent.type(field('Candidate Email'), 'alice@example.com');
+    await fillMeeting();
+    await userEvent.click(submitButton());
+    await waitFor(() => expect(errorOf(field('Candidate Email'))).toContain('This email belongs to Alice (Software Engineer).'));
+    await userEvent.clear(choice('Candidate Name'));
+    await userEvent.type(choice('Candidate Name'), 'Ivy');
+    await waitFor(() => expect(choice('Candidate Name')).toHaveAttribute('aria-expanded', 'true'));
+    const found = await findOption(/^Ivy · /);
+    const held = holdCandidates();
+    await userEvent.click(found, { pointerEventsCheck: 0 });
+    await waitFor(() => expect(held.asked).toBe(1));
+    await userEvent.click(screen.getByRole('button', { name: 'Use this candidate' }));
+    expect(choice('Candidate Name')).toHaveValue('Alice');
+    await held.answer();
+    // Neither gone to the page of Ivy nor asked about going there
+    expect(router.state.location.pathname + router.state.location.search).toBe('/meetings/new');
+    expect(screen.queryByRole('dialog', { name: 'Leave without saving?' })).not.toBeInTheDocument();
+    expect(choice('Candidate Name')).toHaveValue('Alice');
+    expect(field('Candidate Email')).toHaveValue('alice@example.com');
   });
 
   it('R14: shows the outcome instead of the button when that candidate is closed', async () => {
@@ -715,6 +928,18 @@ describe('a server that is waking up (SPEC 10)', () => {
     server.use(http.post('/api/meetings', wait));
     await userEvent.click(submitButton());
     expect(await screen.findByText(waking, undefined, { timeout: 7000 })).toBeInTheDocument();
+  });
+
+  it('is mentioned while one picked as closed loads again, which is tried again by itself', async () => {
+    await open();
+    await userEvent.type(choice('Candidate Name'), 'Ivy');
+    const found = await findOption(/^Ivy · /);
+    reopen('Ivy');
+    server.use(http.get('/api/candidates/:id', () => new HttpResponse(null, { status: 503 }), { once: true }));
+    await userEvent.click(found);
+    expect(await screen.findByText(waking)).toBeInTheDocument();
+    await waitFor(() => expect(field('Candidate Email')).toHaveValue('ivy@example.com'), { timeout: 7000 });
+    expect(screen.queryByText(waking)).not.toBeInTheDocument();
   });
 
   it('is mentioned at the name while searching', async () => {

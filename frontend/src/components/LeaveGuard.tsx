@@ -4,9 +4,17 @@ import { useBlocker, type BlockerFunction } from 'react-router';
 
 type Navigation = Parameters<BlockerFunction>[0];
 
+interface LeaveGuardProps {
+  when: boolean;
+  isFreeTo?: (navigation: Navigation) => boolean;
+  /** Once it asks: the user has chosen to go somewhere, which comes before what the page was about to do itself. */
+  onAsk?: () => void;
+}
+
 /** Asks before the user leaves a page with something that is not saved (SPEC 4), except where isFreeTo allows. */
-export function LeaveGuard({ when, isFreeTo }: { when: boolean; isFreeTo?: (navigation: Navigation) => boolean }) {
+export function LeaveGuard({ when, isFreeTo, onAsk }: LeaveGuardProps) {
   const blocker = useBlocker((navigation) => when && !isFreeTo?.(navigation));
+  const isAsking = blocker.state === 'blocked';
 
   // Closing the tab or a refresh: the browser asks in its own words.
   useEffect(() => {
@@ -27,6 +35,10 @@ export function LeaveGuard({ when, isFreeTo }: { when: boolean; isFreeTo?: (navi
     };
   }, [when]);
 
+  useEffect(() => {
+    if (isAsking) onAsk?.();
+  }, [isAsking, onAsk]);
+
   // Saved while this was asking: nothing would be lost any more.
   useEffect(() => {
     if (!when && blocker.state === 'blocked') blocker.reset();
@@ -34,7 +46,7 @@ export function LeaveGuard({ when, isFreeTo }: { when: boolean; isFreeTo?: (navi
 
   return (
     <Modal
-      open={blocker.state === 'blocked'}
+      open={isAsking}
       title="Leave without saving?"
       okText="Leave"
       okButtonProps={{ danger: true }}

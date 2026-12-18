@@ -1,4 +1,4 @@
-import { SearchOutlined } from '@ant-design/icons';
+import { LoadingOutlined, SearchOutlined } from '@ant-design/icons';
 import { AutoComplete, Flex, Tag, Typography, type AutoCompleteProps, type RefSelectProps } from 'antd';
 import { useRef, useState } from 'react';
 import { WAKING_MESSAGE } from '../../api/errors';
@@ -17,6 +17,8 @@ interface CandidateNameInputProps extends Omit<AutoCompleteProps, 'value' | 'onC
   onPick: (candidate: Candidate) => void;
   /** One with an outcome, who cannot have a meeting until reopened (SPEC 4.3) */
   onPickClosed: (candidate: Candidate) => void;
+  /** The one that was picked is being loaded again. */
+  isLoading?: boolean;
 }
 
 const REOPEN = 'Reopen to schedule';
@@ -26,7 +28,7 @@ const isClosed = (option: unknown) =>
   typeof option === 'object' && option !== null && 'candidate' in option && (option.candidate as Candidate).outcome !== 'IN_PROGRESS';
 
 /** The name of a new candidate, or a search for one that exists. Those with an outcome are shown, so that they are not added twice. */
-export function CandidateNameInput({ value = '', onChange, onPick, onPickClosed, disabled, ...props }: CandidateNameInputProps) {
+export function CandidateNameInput({ value = '', onChange, onPick, onPickClosed, isLoading = false, disabled, ...props }: CandidateNameInputProps) {
   const isMobile = useIsMobile();
   const input = useRef<RefSelectProps>(null);
   const [isFocused, setIsFocused] = useState(false);
@@ -56,7 +58,9 @@ export function CandidateNameInput({ value = '', onChange, onPick, onPickClosed,
         disabled={disabled}
         value={value}
         options={waking ? [] : options}
-        prefix={<SearchOutlined aria-hidden />}
+        prefix={isLoading ? <LoadingOutlined aria-hidden /> : <SearchOutlined aria-hidden />}
+        // The icon is for the eye only.
+        aria-busy={isLoading}
         placeholder={isMobile ? 'Search or add new' : 'Search by name or email, or add new'}
         // The API has filtered already, and Enter must not pick somebody by itself.
         filterOption={false}

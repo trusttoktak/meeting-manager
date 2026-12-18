@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App } from 'antd';
 import { request } from '../../api/client';
+import { retryWhileWaking } from '../../api/queryClient';
 import type { Candidate, CandidateDetail, CandidateUpdateInput } from '../../api/types';
 
 const detailKey = (id: string) => ['candidates', 'detail', id];
@@ -10,6 +11,18 @@ export function useCandidate(id: string) {
   return useQuery({
     queryKey: detailKey(id),
     queryFn: ({ signal }) => request('get', '/candidates/{id}', { path: { id }, signal }),
+  });
+}
+
+/**
+ * Loads a candidate again, as a list may be older than a change by someone else. A mutation, so that only the answer to
+ * the last call reaches its callbacks, none after reset() and none once the form is gone.
+ */
+export function useReloadCandidate() {
+  return useMutation({
+    // A GET, so it can wait for a sleeping server like a page does (SPEC 10).
+    ...retryWhileWaking,
+    mutationFn: (id: string) => request('get', '/candidates/{id}', { path: { id } }),
   });
 }
 

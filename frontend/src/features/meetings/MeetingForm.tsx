@@ -9,6 +9,7 @@ import { useIsMobile } from '../../theme/useMediaQuery';
 import { EMAIL } from '../auth/rules';
 import { CandidateNameInput } from '../candidates/CandidateNameInput';
 import { outcomeLabels, positionLabels, positionOptions } from '../candidates/labels';
+import { useReloadCandidate } from '../candidates/queries';
 import { blankValues, hasChanges, hasMeetingChanges, sameTimes, toCreateInput, toPeriod, toUpdateInput, valuesOf } from './form';
 import { InterviewersField } from './InterviewersField';
 import { statusLabels, typeLabels } from './labels';
@@ -71,10 +72,13 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const save = useSaveMeeting();
+  const reload = useReloadCandidate();
   const isSending = useRef(false);
   /** Who has the email that was entered for a new candidate */
   const owner = save.error instanceof ApiError ? save.error.candidate : undefined;
-  const waking = useWaking(save.isPending);
+  const isSaveWaking = useWaking(save.isPending);
+  const isReloadWaking = useWaking(reload.isPending, reload.failureReason);
+  const waking = isSaveWaking || isReloadWaking;
 
   const [form] = Form.useForm<MeetingFormValues>();
   const [initial] = useState(() => (meeting ? valuesOf(meeting) : { ...blankValues, ...(candidate && ofCandidate(candidate)) }));
@@ -98,7 +102,24 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
   /** Someone who is closed: the way to reopen them is on their page. */
   const showCandidate = (found: Candidate) => void navigate(nextRoundOf(found.id), { state: TO_CLOSED });
 
+  /**
+   * The list may be older than a reopen by someone else. Then they are picked here as usual (SPEC 4.3). Only the last
+   * pick counts, and none after another name or once the user has left the form.
+   */
+  const pickClosed = (found: Candidate) =>
+    reload.mutate(found.id, {
+      onSuccess: ({ id, name, email, position, outcome }) => (outcome === 'IN_PROGRESS' ? pick : showCandidate)({ id, name, email, position, outcome }),
+      onError: (error) => {
+        // An expired session goes to Login instead, like everywhere else.
+        if (error instanceof ApiError && error.code === 'UNAUTHENTICATED') return;
+        // Their page tells why it cannot be shown, and can try again.
+        showCandidate(found);
+      },
+    });
+
   const takeOwner = (found: Candidate) => {
+    // Picked after the one that is loaded again
+    reload.reset();
     pick(found);
     // The button disappears, and the keyboard would start again at the top of the page.
     form.focusField('title');
@@ -109,6 +130,8 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
     for (const name of ['title', 'interviewerIds', 'notes'] as const) {
       if (name in changed) form.setFields([{ name, errors: [] }]);
     }
+    // What the user does meanwhile comes first.
+    if ('name' in changed && reload.isPending) reload.reset();
     if ('name' in changed && picked) {
       // Another name is another person.
       setPicked(undefined);
@@ -135,8 +158,9 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
   };
 
   const submit = (complete: MeetingFormValues) => {
-    // A fast second Enter comes before the button shows that it is loading.
-    if (isSending.current) return;
+    // A fast second Enter comes before the button shows that it is loading. While a candidate loads again, the form does
+    // not know yet whether it books them or someone new.
+    if (isSending.current || reload.isPending) return;
     isSending.current = true;
     save.mutate(meeting ? { id: meeting.id, changes: toUpdateInput(complete, meeting) } : { create: toCreateInput(complete, picked?.id) }, {
       onError: showError,
@@ -153,7 +177,7 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
     <Button key="back" block={isMobile} onClick={goBack}>
       Back
     </Button>,
-    <Button key="save" type="primary" htmlType="submit" block={isMobile} loading={save.isPending} disabled={meeting && !isDirty}>
+    <Button key="save" type="primary" htmlType="submit" block={isMobile} loading={save.isPending} disabled={(meeting !== undefined && !isDirty) || reload.isPending}>
       {meeting ? 'Save Changes' : 'Book Meeting'}
     </Button>,
   ];
@@ -163,6 +187,7 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
       {/* What was entered about the candidate was about someone who exists already. */}
       <LeaveGuard
         when={isDirty}
+        onAsk={reload.reset}
         isFreeTo={({ nextLocation, historyAction }) => historyAction === NavigationType.Push && isToClosed(nextLocation.state) && !hasMeetingChanges(values, initial)}
       />
       <Form
@@ -191,7 +216,7 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
                 { max: 100, message: 'Use at most 100 characters.' },
               ]}
             >
-              <CandidateNameInput disabled={meeting !== undefined} onPick={pick} onPickClosed={showCandidate} />
+              <CandidateNameInput disabled={meeting !== undefined} onPick={pick} onPickClosed={pickClosed} isLoading={reload.isPending} />
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
