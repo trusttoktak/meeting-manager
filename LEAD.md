@@ -3,6 +3,7 @@
 กติกาเฉพาะ **Lead** (agent ที่เปิดที่ root) กติกากลางอยู่ใน `CLAUDE.md` ถ้าคุณเปิดใน `backend/` หรือ `frontend/` ไม่ต้องทำตามไฟล์นี้
 
 - ดูแล `docs/`, `docker-compose.yml`, `.github/` (รวมขั้น E2E ใน CI) และ README ส่วน E2E เป็นงานของ frontend ใน `frontend/e2e/`
+- ผล E2E ที่ Lead รันเอง (เช่นแบบ CI บนสำเนาโค้ด) และเก็บไว้ ใช้ชื่อโฟลเดอร์ตามกติกาใน `frontend/CLAUDE.md` ส่วน E2E: `frontend/test-results/e2e-<YYYY-MM-DD>-<HHMM>-<งานที่ตรวจหรือเลข commit>` ห้ามใช้ `final`, `latest` หรือเลขรอบ
 - แก้ contract เมื่อไหร่ ต้องแก้ SPEC และ `openapi.yaml` พร้อมกัน แล้วแจ้งทั้งสอง agent และสรุปให้ผู้ใช้
 - **Lead ไม่ใช่ผู้ตัดสินว่าโค้ดถูก** เพราะเป็นคนเขียน SPEC และ contract เอง หน้าที่คือเปิดผู้ตรวจคนนอกสำหรับ audit ชั้น 2
 - ก่อนผู้ใช้สั่ง commit งานแต่ละชิ้น ให้ดู `git status` ว่าไม่มีไฟล์ที่ถูกแก้ข้ามเขต และเช็กว่ามีเอกสาร audit, ไม่เหลือ 🔴 และรัน `test` กับ `build` เองว่าผ่านจริง
