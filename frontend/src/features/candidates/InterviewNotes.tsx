@@ -5,6 +5,7 @@ import type { CandidateDetail } from '../../api/types';
 import { useWaking } from '../../components/useWaking';
 import { formatDateTime, formatDay } from '../../lib/dates';
 import { useIsMobile } from '../../theme/useMediaQuery';
+import { Can } from '../auth/Can';
 import { useAuth } from '../auth/useAuth';
 import { useSaveNotes } from './queries';
 
@@ -14,11 +15,15 @@ interface InterviewNotesProps {
   onDirtyChange: (isDirty: boolean) => void;
 }
 
-/** One text per person about the candidate. Everyone edits their own and reads those of the others (SPEC 4.4). */
+/**
+ * One text per person about the candidate. Everyone edits their own and reads those of the others (SPEC 4.4). A user
+ * without candidate:update-notes reads their own too, with no way to save that the API would refuse (SPEC 5).
+ */
 export function InterviewNotes({ candidate: { id, notes }, onDirtyChange }: InterviewNotesProps) {
   const { token } = theme.useToken();
   const isMobile = useIsMobile();
-  const { user } = useAuth();
+  const { user, can } = useAuth();
+  const canWrite = can('candidate:update-notes');
   const { mutate, isPending, error } = useSaveNotes(id);
   const waking = useWaking(isPending);
   const own = notes.find(({ author }) => author.id === user.id);
@@ -47,6 +52,7 @@ export function InterviewNotes({ candidate: { id, notes }, onDirtyChange }: Inte
             id="my-notes"
             autoSize={{ minRows: 3, maxRows: 12 }}
             maxLength={5000}
+            readOnly={!canWrite}
             value={text}
             onChange={(event) => setDraft(event.target.value)}
           />
@@ -58,9 +64,11 @@ export function InterviewNotes({ candidate: { id, notes }, onDirtyChange }: Inte
           <Typography.Text type="secondary" role="status">
             {waking && WAKING_MESSAGE}
           </Typography.Text>
-          <Button htmlType="submit" block={isMobile} loading={isPending} disabled={!isDirty}>
-            Save Notes
-          </Button>
+          <Can permission="candidate:update-notes">
+            <Button htmlType="submit" block={isMobile} loading={isPending} disabled={!isDirty}>
+              Save Notes
+            </Button>
+          </Can>
         </Flex>
       </Form>
       {others.length > 0 && (

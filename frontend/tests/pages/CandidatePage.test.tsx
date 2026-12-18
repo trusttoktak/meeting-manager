@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it, vi } from 'vitest';
+import { permissions } from '../../src/mocks/http';
 import { db, ids, signInAs } from '../../src/mocks/db';
 import { card, cardIn, dialog, idOf, meetingOf, NEXT, openCandidate, PAST, RUNNING, section, showTab, tab, titles } from '../candidate-steps';
 import { fillMeeting, submitButton } from '../meeting-form-steps';
@@ -543,6 +544,22 @@ describe('interview notes (SPEC 4.4)', () => {
     // One text of their own, and none to change those of others
     expect(notes().getAllByRole('textbox')).toHaveLength(1);
     expect(notes().queryByText('Demo Recruiter')).not.toBeInTheDocument();
+  });
+
+  it('shows a user without candidate:update-notes their notes read only and no Save Notes, as a role could be made so (SPEC 5)', async () => {
+    server.use(
+      http.get('/api/auth/me', () => {
+        const user = db.users.find(({ id }) => id === db.sessionUserId);
+        if (!user) return HttpResponse.json({ user: null, permissions: [] });
+        const { id, name, email, role } = user;
+        return HttpResponse.json({ user: { id, name, email, role }, permissions: permissions[role].filter((permission) => permission !== 'candidate:update-notes') });
+      }),
+    );
+    await openCandidate();
+    expect(mine()).toHaveValue('Available to start in February.');
+    expect(mine()).toHaveAttribute('readonly');
+    expect(notes().queryByRole('button', { name: 'Save Notes' })).not.toBeInTheDocument();
+    expect(notes().getByText('Strong in algorithms. Ask about scaling next time.')).toBeInTheDocument();
   });
 
   it('shows the latest of the others first', async () => {
