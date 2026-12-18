@@ -1,7 +1,7 @@
 import { palettes } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
-/** Decorative: the app name is always written next to it. */
+/** Decorative: the app name is always next to it, shown or for a screen reader. */
 export function Logo({ size = 30 }: { size?: number }) {
   // Not the antd token: antd darkens the primary color in dark mode, and the logo keeps the original.
   const colors = palettes[useTheme().mode];

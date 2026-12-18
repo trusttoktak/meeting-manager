@@ -7,7 +7,7 @@ import { Can } from '../features/auth/Can';
 import { UnconfirmedLogoutError, useLogout } from '../features/auth/session';
 import { useAuth } from '../features/auth/useAuth';
 import { useWaitingCount } from '../features/team/queries';
-import { useIsMobile } from '../theme/useMediaQuery';
+import { useIsMobile, useIsTablet } from '../theme/useMediaQuery';
 import { LinkButton } from './LinkButton';
 import { Logo } from './Logo';
 import { PageContainer } from './PageContainer';
@@ -15,10 +15,13 @@ import { ScreenReaderText } from './ScreenReaderText';
 import { ThemeToggle } from './ThemeToggle';
 import { useWaking } from './useWaking';
 
+const APP_NAME = 'Candidate Meeting Scheduler';
+
 export function AppHeader() {
   const { token } = theme.useToken();
   const { user } = useAuth();
   const isMobile = useIsMobile();
+  const isTablet = useIsTablet();
   const logout = useLogout();
   const waking = useWaking(logout.isPending);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -38,6 +41,8 @@ export function AppHeader() {
         boxShadow: isCurrent && !isMobile ? `inset 0 -3px ${token.colorLink}` : undefined,
         color: isCurrent ? token.colorLink : token.colorTextSecondary,
         fontWeight: isCurrent ? token.fontWeightStrong : 500,
+        // "Team (1)" stays on one line (SPEC 4.8)
+        whiteSpace: 'nowrap',
       }}
     >
       {children}
@@ -121,9 +126,14 @@ export function AppHeader() {
       <PageContainer style={{ display: 'flex', alignItems: 'center', gap: isMobile ? token.marginXXS : token.margin, height, paddingBlock: 0 }}>
         <Flex align="center" gap={10} style={{ minWidth: 0 }}>
           <Logo />
-          <Typography.Text strong ellipsis style={{ fontSize: 16 }}>
-            Candidate Meeting Scheduler
-          </Typography.Text>
+          {/* On a tablet the logo stands for the name, to keep the bar on one line (SPEC 4.8) */}
+          {isTablet ? (
+            <ScreenReaderText>{APP_NAME}</ScreenReaderText>
+          ) : (
+            <Typography.Text strong ellipsis style={{ fontSize: 16 }}>
+              {APP_NAME}
+            </Typography.Text>
+          )}
         </Flex>
 
         {isMobile ? (

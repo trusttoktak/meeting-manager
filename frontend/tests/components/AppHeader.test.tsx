@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, isInaccessible, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
@@ -45,6 +45,39 @@ describe('menu (SPEC 4.8)', () => {
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
     await userEvent.click(menu.getByRole('button', { name: 'Logout' }));
     await loginButton();
+  });
+
+  describe('the name of the app', () => {
+    const APP_NAME = 'Candidate Meeting Scheduler';
+    // How ScreenReaderText keeps a text from the eye
+    const hidden = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' };
+
+    it.each([768, 991])('is left to the logo at %ipx, and still read by a screen reader (SPEC 4.8)', async (width) => {
+      stubDevice({ width });
+      signInAs(ids.recruiter);
+      renderApp();
+      await logoutButton();
+      const bar = within(screen.getByRole('banner'));
+      const name = bar.getByText(APP_NAME);
+      expect(name).toHaveStyle(hidden);
+      expect(isInaccessible(name)).toBe(false);
+      // The rest of the bar stays
+      expect(bar.getByRole('link', { name: 'Meetings' })).toBeInTheDocument();
+      expect(bar.getByRole('link', { name: /^Team/ })).toBeInTheDocument();
+      expect(bar.getByRole('link', { name: 'My Calendar' })).toBeInTheDocument();
+      expect(bar.getByText('Demo Recruiter')).toBeInTheDocument();
+      expect(bar.queryByRole('button', { name: 'Open menu' })).not.toBeInTheDocument();
+    });
+
+    it.each([767, 992])('is written beside the logo at %ipx (SPEC 4.8)', async (width) => {
+      stubDevice({ width });
+      signInAs(ids.recruiter);
+      const { currentPath } = renderApp();
+      await expectDashboard(currentPath);
+      const name = within(screen.getByRole('banner')).getByText(APP_NAME);
+      expect(name).not.toHaveStyle({ position: 'absolute' });
+      expect(isInaccessible(name)).toBe(false);
+    });
   });
 
   it('closes the mobile menu with Escape and after following a link', async () => {
