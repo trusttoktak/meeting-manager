@@ -144,6 +144,27 @@ function listMeetings({ query, user }: Context) {
   };
 }
 
+/** A calendar grid shows at most 6 weeks (SPEC 8, GET /calendar). */
+const MAX_PERIOD = 45 * 24 * 3_600_000;
+
+function listCalendar({ query, user }: Context) {
+  const from = query.get('from') ?? '';
+  const to = query.get('to') ?? '';
+  const start = Date.parse(from);
+  const end = Date.parse(to);
+  const details: Details = [];
+  if (Number.isNaN(start)) details.push({ field: 'from', message: 'Enter a valid date and time.' });
+  if (Number.isNaN(end)) details.push({ field: 'to', message: 'Enter a valid date and time.' });
+  else if (!Number.isNaN(start) && (end <= start || end - start > MAX_PERIOD)) {
+    details.push({ field: 'to', message: 'Must be after from, and at most 45 days later.' });
+  }
+  if (details.length > 0) throw invalid(details);
+  const rows = db.meetings
+    .filter((meeting) => meeting.interviewerIds.includes(user.id) && overlaps(meeting, from, to))
+    .sort((a, b) => a.startAt.localeCompare(b.startAt) || a.id.localeCompare(b.id));
+  return { data: rows.map(toMeeting) };
+}
+
 async function createMeeting({ body, user }: Context) {
   const input = await body<MeetingCreateInput>();
   const interviewerIds = input.interviewerIds ?? [];
@@ -308,5 +329,6 @@ export const meetingHandlers = [
   secured('post', '/meetings/{id}/cancel', 'meeting:cancel', cancelMeeting),
   secured('get', '/meetings/{id}/activity', 'meeting:read', ({ id }) => ({ data: find(db.meetings, id).activity.slice(0, 50) })),
   secured('get', '/meetings/{id}/ics', 'meeting:read', calendarFile),
+  secured('get', '/calendar', 'meeting:read', listCalendar),
   secured('post', '/meetings/{id}/feedback', 'feedback:create', addFeedback),
 ];

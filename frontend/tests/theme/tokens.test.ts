@@ -86,6 +86,9 @@ describe('theme tokens', () => {
       radioTextActive: [Radio?.colorPrimaryActive ?? t.colorPrimaryActive, card],
       radioSolid: [Radio?.buttonSolidCheckedColor ?? t.colorTextLightSolid, Radio?.buttonSolidCheckedBg ?? own(Radio?.colorPrimary)],
       info: [t.colorInfo, t.colorInfoBg],
+      // The number of meetings under a date in My Calendar
+      calendarCount: [t.colorLink, t.colorPrimaryBg],
+      calendarChosenCount: [t.colorPrimary, '#ffffff'],
       formError: [Form?.colorError ?? t.colorError, card],
       errorText: [t.colorErrorText, card],
       dangerButton: [danger, t.colorError],

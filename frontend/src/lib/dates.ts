@@ -12,7 +12,40 @@ export function formatPeriod(startAt: string, endAt: string) {
   return `${start.format(`${DAY} · ${TIME}`)} – ${end.format(end.isSame(start, 'day') ? TIME : `${DAY} · ${TIME}`)}`;
 }
 
-export const formatDay = (value: string) => dayjs(value).format(DAY);
+export const formatDay = (value: string | Dayjs) => dayjs(value).format(DAY);
+
+/** Such as "December 2026" */
+export const formatMonth = (date: Dayjs) => date.format('MMMM YYYY');
+
+/** Such as "Thu, Dec 17, 2026" */
+export const formatWeekday = (date: Dayjs) => date.format(`ddd, ${DAY}`);
+
+/** Such as "10:00 AM – 11:00 AM", under the heading of a day. Names the second day when it is another one. */
+export function formatTimes(startAt: string, endAt: string) {
+  const start = dayjs(startAt);
+  const end = dayjs(endAt);
+  return `${start.format(TIME)} – ${end.format(end.isSame(start, 'day') ? TIME : `${DAY} · ${TIME}`)}`;
+}
+
+/** A day in the address, such as "2026-12-17", in the timezone of the browser */
+export const DATE_PARAM = 'YYYY-MM-DD';
+
+/** The day of a moment in the timezone of the browser, as in the address, such as "2026-12-17" */
+export const toDateParam = (value: string | Dayjs) => dayjs(value).format(DATE_PARAM);
+
+/** The day of an address, or null when it is not a real day in that form */
+export function parseDateParam(value: string | null) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = dayjs(value);
+  // A day that does not exist, such as Feb 30, rolls over into another one.
+  return date.isValid() && date.format(DATE_PARAM) === value ? date : null;
+}
+
+/** The six weeks that the calendar shows for the month of a day, from the Sunday on or before the 1st */
+export function monthGrid(date: Dayjs) {
+  const start = date.startOf('month').startOf('week');
+  return { start, end: start.add(6, 'week') };
+}
 
 /** Such as "Dec 17, 2026 · 8:30 PM" */
 export const formatDateTime = (value: string) => dayjs(value).format(`${DAY} · ${TIME}`);

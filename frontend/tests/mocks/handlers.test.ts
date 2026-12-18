@@ -251,3 +251,36 @@ describe('mock candidates and people', () => {
     await expect(request('patch', '/users/{id}', { path: { id: ids.recruiter }, body: { status: 'DISABLED' } })).rejects.toMatchObject({ code: 'CANNOT_CHANGE_SELF' });
   });
 });
+
+describe('mock calendar (SPEC 8, GET /calendar)', () => {
+  const period = (from: string, to: string) => request('get', '/calendar', { query: { from, to } });
+
+  it('has the meetings of the user as an interviewer that overlap the period, not cancelled, by start time', async () => {
+    signInAs(ids.dan);
+    const { data } = await period(inDays(-30), inDays(15));
+    expect(data.length).toBeGreaterThan(0);
+    expect(data.every((meeting) => meeting.interviewers.some((person) => person.id === ids.dan))).toBe(true);
+    expect(data.some((meeting) => meeting.status === 'CANCELLED')).toBe(false);
+    const starts = data.map((meeting) => meeting.startAt);
+    expect(starts).toEqual(starts.toSorted());
+    // Ended ones too
+    expect(data.some((meeting) => Date.parse(meeting.endAt) < Date.now())).toBe(true);
+  });
+
+  it('counts a meeting that only overlaps the edge of the period', async () => {
+    signInAs(ids.dan);
+    const [first] = (await period(inDays(-30), inDays(15))).data;
+    if (!first) throw new Error('Dan has no meeting');
+    const middle = new Date((Date.parse(first.startAt) + Date.parse(first.endAt)) / 2).toISOString();
+    expect((await period(middle, inDays(15))).data[0]?.id).toBe(first.id);
+    expect((await period(inDays(-40), first.startAt)).data.map(({ id }) => id)).not.toContain(first.id);
+    expect((await period(first.endAt, inDays(15))).data.map(({ id }) => id)).not.toContain(first.id);
+  });
+
+  it('wants a period of at most 45 days that ends after it starts', async () => {
+    await expect(period(inDays(0), inDays(46))).rejects.toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
+    await expect(period(inDays(1), inDays(1))).rejects.toMatchObject({ status: 400 });
+    await expect(period('tomorrow', inDays(1))).rejects.toMatchObject({ status: 400 });
+    await expect(period(inDays(0), inDays(45))).resolves.toHaveProperty('data');
+  });
+});

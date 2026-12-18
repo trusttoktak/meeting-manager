@@ -1,5 +1,5 @@
-import { MenuOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Divider, Drawer, Flex, theme, Typography } from 'antd';
+import { CalendarOutlined, MenuOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Divider, Drawer, Flex, theme, Tooltip, Typography } from 'antd';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { errorMessage, WAKING_MESSAGE } from '../api/errors';
@@ -8,6 +8,7 @@ import { UnconfirmedLogoutError, useLogout } from '../features/auth/session';
 import { useAuth } from '../features/auth/useAuth';
 import { useWaitingCount } from '../features/team/queries';
 import { useIsMobile } from '../theme/useMediaQuery';
+import { LinkButton } from './LinkButton';
 import { Logo } from './Logo';
 import { PageContainer } from './PageContainer';
 import { ScreenReaderText } from './ScreenReaderText';
@@ -61,7 +62,23 @@ export function AppHeader() {
           ),
         )}
       </Can>
+      {/* An icon beside the theme button on a wider screen */}
+      {isMobile && navLink('/calendar', pathname === '/calendar', 'My Calendar')}
     </Flex>
+  );
+  const isCalendar = pathname === '/calendar';
+  const calendarLink = (
+    // On focus too, for whoever sees the icon and uses the keyboard
+    <Tooltip title="My Calendar" trigger={['hover', 'focus']}>
+      <LinkButton
+        to="/calendar"
+        type="text"
+        icon={<CalendarOutlined aria-hidden />}
+        aria-label="My Calendar"
+        aria-current={isCalendar ? 'page' : undefined}
+        style={isCalendar ? { background: token.colorPrimaryBg, color: token.colorLink } : undefined}
+      />
+    </Tooltip>
   );
   const logoutButton = (
     <Button
@@ -124,6 +141,7 @@ export function AppHeader() {
               {links}
             </nav>
             <Flex align="center" gap="small" style={{ marginLeft: 'auto', minWidth: 0 }}>
+              {calendarLink}
               <ThemeToggle />
               <Typography.Text ellipsis style={{ maxWidth: 200 }}>
                 {user.name}
