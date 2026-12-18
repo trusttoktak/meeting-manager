@@ -4,7 +4,7 @@ import { focusManager } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw/http';
 import { afterEach, describe, expect, it } from 'vitest';
 import { request } from '../../../src/api/client';
-import { ids, signInAs } from '../../../src/mocks/db';
+import { ids, MOCK_PASSWORD, signInAs } from '../../../src/mocks/db';
 import { expectDashboard, logIn, loginButton, logoutButton, PAGE } from '../../auth-steps';
 import { renderApp, setupMockApi } from '../../render-app';
 
@@ -12,6 +12,15 @@ const server = setupMockApi();
 afterEach(() => focusManager.setFocused(undefined));
 
 const comeBackToTheTab = () => act(() => focusManager.setFocused(true));
+
+/** Every page that is opened from now on */
+function pathsFrom(router: ReturnType<typeof renderApp>['router']) {
+  const paths: string[] = [];
+  router.subscribe(({ location }) => {
+    if (paths.at(-1) !== location.pathname) paths.push(location.pathname);
+  });
+  return paths;
+}
 
 describe('end of a session (SPEC 4, every page)', () => {
   it('sends the user to login with a message when a request finds the session expired', async () => {
@@ -38,7 +47,7 @@ describe('end of a session (SPEC 4, every page)', () => {
 
   it('ignores an answer about the old session that arrives after logout', async () => {
     signInAs(ids.recruiter);
-    renderApp(PAGE);
+    const { router } = renderApp(PAGE);
     await logoutButton();
     const session = await request('get', '/auth/me');
     let answer = () => {};
@@ -49,13 +58,17 @@ describe('end of a session (SPEC 4, every page)', () => {
     await waitFor(() => expect(asked).toBe(true));
     await userEvent.click(await logoutButton());
     await loginButton();
+    const paths = pathsFrom(router);
     answer();
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(screen.getByRole('button', { name: 'Login' })).toBeInTheDocument();
+    // Not even for a moment somewhere else, and not called expired
+    expect(paths).toEqual([]);
+    expect(screen.queryByText('Your session has expired')).not.toBeInTheDocument();
   });
 
   it('keeps the new session when an older session check answers after login', async () => {
-    renderApp('/login');
+    const { router } = renderApp('/login');
     await loginButton();
     let answer = () => {};
     const late = new Promise<void>((resolve) => { answer = resolve; });
@@ -69,9 +82,11 @@ describe('end of a session (SPEC 4, every page)', () => {
     await waitFor(() => expect(asked).toBe(true));
     await logIn();
     await logoutButton();
+    const paths = pathsFrom(router);
     answer();
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
+    expect(paths).toEqual([]);
   });
 
   it('notices an expired session when the user comes back to the tab', async () => {
@@ -95,6 +110,30 @@ describe('end of a session (SPEC 4, every page)', () => {
     // Nothing about the user stays in the browser
     expect({ ...localStorage }).toEqual({});
     expect({ ...sessionStorage }).toEqual({});
+  });
+});
+
+describe('a login that is over', () => {
+  it('does not hide that the session expired with why it failed before', async () => {
+    const { queryClient } = renderApp('/login');
+    await logIn('recruiter@example.com', 'wrong');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password');
+    // Logged in in another tab, then back to this one
+    signInAs(ids.recruiter);
+    comeBackToTheTab();
+    await logoutButton();
+    signInAs(null);
+    await act(() => queryClient.fetchQuery({ queryKey: ['meetings'], queryFn: () => request('get', '/meetings') }).catch(() => undefined));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your session has expired');
+    expect(screen.queryByText('Incorrect email or password')).not.toBeInTheDocument();
+  });
+
+  it('does not keep the password in memory', async () => {
+    const { queryClient } = renderApp('/login');
+    await logIn();
+    await logoutButton();
+    const holdsPassword = () => queryClient.getMutationCache().getAll().some((mutation) => JSON.stringify(mutation.state.variables ?? null).includes(MOCK_PASSWORD));
+    await waitFor(() => expect(holdsPassword()).toBe(false));
   });
 });
 

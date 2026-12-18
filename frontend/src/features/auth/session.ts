@@ -27,11 +27,20 @@ async function fetchSession(signal?: AbortSignal): Promise<Session | null> {
   }
 }
 
+/** A finished login holds the password, and why it failed means nothing once the session has changed. */
+function forgetFinishedLogins(client: QueryClient) {
+  const cache = client.getMutationCache();
+  for (const mutation of cache.findAll({ mutationKey: loginKey })) {
+    if (mutation.state.status !== 'pending') cache.remove(mutation);
+  }
+}
+
 /** Call before storing a new state: what one user has loaded is never shown to the next. */
 function dropDataOfOthers(client: QueryClient, next: SessionState) {
   const previous = client.getQueryData<SessionState>(sessionKey);
   if (previous?.session?.user.id !== next.session?.user.id) {
     client.removeQueries({ predicate: (query) => query.queryKey[0] !== sessionKey[0] });
+    forgetFinishedLogins(client);
   }
   return next;
 }
@@ -69,7 +78,22 @@ export function useLogin() {
   });
   // Read from the cache: the page can be left and opened again while a login is being sent.
   const latest = useMutationState({ filters: { mutationKey: loginKey }, select: ({ state }) => state }).at(-1);
-  return { mutate, isPending: latest?.status === 'pending', error: latest?.error ?? null };
+  // The login was still being sent when the session changed. Done now, so the password can go.
+  const send = (body: LoginInput, options?: Parameters<typeof mutate>[1]) =>
+    mutate(body, {
+      ...options,
+      onSuccess: (...args) => {
+        forgetFinishedLogins(client);
+        options?.onSuccess?.(...args);
+      },
+    });
+  return {
+    mutate: send,
+    isPending: latest?.status === 'pending',
+    error: latest?.error ?? null,
+    /** Since the session changed. Whatever happened before that no longer matters. */
+    hasTried: latest !== undefined,
+  };
 }
 
 export function useLogout() {

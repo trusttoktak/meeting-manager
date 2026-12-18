@@ -10,6 +10,7 @@ import { PasswordInput } from '../components/PasswordInput';
 import { StandalonePage } from '../components/StandalonePage';
 import { useWaking } from '../components/useWaking';
 import { useIsMobile } from '../theme/useMediaQuery';
+import { emailRules } from '../features/auth/rules';
 import { loginKey, useLogin, useSession } from '../features/auth/session';
 
 export function LoginPage() {
@@ -59,7 +60,8 @@ export function LoginPage() {
         {login.error ? (
           <Alert role="alert" showIcon type={accountProblem || isWakingError(login.error) ? 'warning' : 'error'} title={errorMessage(login.error)} style={{ marginBottom: token.margin }} />
         ) : (
-          session.data.expired && <Alert role="alert" showIcon type="warning" title="Your session has expired" style={{ marginBottom: token.margin }} />
+          // Not again while a new try is being sent
+          session.data.expired && !login.hasTried && <Alert role="alert" showIcon type="warning" title="Your session has expired" style={{ marginBottom: token.margin }} />
         )}
 
         <Form form={form} layout="vertical" requiredMark={false} onFinish={submit}>
@@ -67,10 +69,7 @@ export function LoginPage() {
             name="email"
             label="Email"
             validateTrigger="onBlur"
-            rules={[
-              { required: true, whitespace: true, message: 'Enter your email' },
-              { type: 'email', transform: (value: string) => value.trim(), message: 'Enter a valid email address' },
-            ]}
+            rules={emailRules}
           >
             <Input type="text" inputMode="email" autoComplete="username" maxLength={254} placeholder="you@example.com" />
           </Form.Item>

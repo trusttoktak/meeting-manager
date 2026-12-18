@@ -2,6 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
+import { request } from '../../src/api/client';
 import { db, ids, MOCK_PASSWORD, signInAs } from '../../src/mocks/db';
 import { expectDashboard, logIn, loginButton, logoutButton } from '../auth-steps';
 import { renderApp, setupMockApi } from '../render-app';
@@ -56,6 +57,7 @@ describe('login (SPEC 3, 4.1)', () => {
   it.each([
     ['an address that is not valid', 'not-an-email', 'Enter a valid email address'],
     ['only spaces', '   ', 'Enter your email'],
+    ['an address that the API does not accept either', 'dan!@example.com', 'Enter a valid email address'],
   ])('does not send %s as the email', async (_, email, text) => {
     let calls = 0;
     server.use(http.post('/api/auth/login', () => { calls += 1; return HttpResponse.error(); }));
@@ -122,6 +124,25 @@ describe('login (SPEC 3, 4.1)', () => {
     renderApp('/login');
     await logIn();
     expect(await screen.findByText('This email is not valid.')).toBeInTheDocument();
+  });
+
+  it('does not say again that the session expired while a new try is being sent', async () => {
+    signInAs(ids.recruiter);
+    const { queryClient } = renderApp('/');
+    await logoutButton();
+    signInAs(null);
+    await act(() => queryClient.fetchQuery({ queryKey: ['meetings'], queryFn: () => request('get', '/meetings') }).catch(() => undefined));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your session has expired');
+    await logIn('recruiter@example.com', 'wrong');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password');
+    let finish = () => {};
+    const gate = new Promise<void>((resolve) => { finish = resolve; });
+    server.use(http.post('/api/auth/login', async () => { await gate; return HttpResponse.json({ error: { code: 'INVALID_CREDENTIALS', message: 'x' } }, { status: 401 }); }));
+    await userEvent.click(await loginButton());
+    await screen.findByRole('button', { name: /loading/ });
+    expect(screen.queryByText('Your session has expired')).not.toBeInTheDocument();
+    finish();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password');
   });
 
   it('shows and hides the password', async () => {
