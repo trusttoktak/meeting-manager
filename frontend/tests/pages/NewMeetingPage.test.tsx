@@ -57,6 +57,17 @@ describe('booking a meeting (SPEC 4.3)', () => {
     expect(router.state.historyAction).toBe('REPLACE');
   });
 
+  it.each(['a!b@example.com', 'ä@example.com', 'nina@example'])('rejects %s as the API would, at the field, and sends nothing', async (email) => {
+    const bodies = recordBookings();
+    await open();
+    await fillMeeting();
+    await userEvent.clear(field('Candidate Email'));
+    await userEvent.type(field('Candidate Email'), email);
+    await userEvent.click(submitButton());
+    await waitFor(() => expect(errorOf(field('Candidate Email'))).toBe('Enter a valid email address'));
+    expect(bodies).toEqual([]);
+  });
+
   it('asks for everything that is missing, and sends nothing', async () => {
     const bodies = recordBookings();
     await open();

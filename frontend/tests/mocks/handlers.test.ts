@@ -113,6 +113,7 @@ describe('mock meetings', () => {
     ['notes over 5,000 characters', { description: 'x'.repeat(5001) }, 'description'],
     ['a candidate name over 100 characters', { candidate: { ...newCandidate, name: 'x'.repeat(101) } }, 'candidate.name'],
     ['an email over 254 characters', { candidate: { ...newCandidate, email: `${'x'.repeat(250)}@a.co` } }, 'candidate.email'],
+    ['an email that the API does not accept', { candidate: { ...newCandidate, email: 'a!b@example.com' } }, 'candidate.email'],
     ['an unknown interviewer', { interviewerIds: ['00000000-0000-4000-8000-999999999999'] }, 'interviewerIds'],
     ['an interviewer who is not active', { interviewerIds: [ids.nok] }, 'interviewerIds'],
   ])('%s: rejects with the field that is wrong', async (_, input, field) => {

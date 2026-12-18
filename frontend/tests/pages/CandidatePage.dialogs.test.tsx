@@ -357,6 +357,17 @@ describe('editing the candidate (SPEC 4.4, 4.5)', () => {
     expect(calls).toEqual([]);
   });
 
+  it.each(['a!b@example.com', 'ä@example.com'])('rejects %s as the API would, and sends nothing', async (address) => {
+    const calls = recordChanges();
+    await openCandidate();
+    const form = await openEdit();
+    await userEvent.clear(form.getByRole('textbox', { name: 'Email' }));
+    await userEvent.type(form.getByRole('textbox', { name: 'Email' }), address);
+    await userEvent.click(form.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(errorOf(form.getByRole('textbox', { name: 'Email' }))).toBe('Enter a valid email address'));
+    expect(calls).toEqual([]);
+  });
+
   it('shows a message of the API at the field it is about', async () => {
     await openCandidate();
     const details = [{ field: 'name', message: 'Use another name.' }];

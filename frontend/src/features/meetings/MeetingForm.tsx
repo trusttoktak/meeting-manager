@@ -6,6 +6,7 @@ import type { Candidate, Meeting } from '../../api/types';
 import { LeaveGuard } from '../../components/LeaveGuard';
 import { useWaking } from '../../components/useWaking';
 import { useIsMobile } from '../../theme/useMediaQuery';
+import { EMAIL } from '../auth/rules';
 import { CandidateNameInput } from '../candidates/CandidateNameInput';
 import { outcomeLabels, positionLabels, positionOptions } from '../candidates/labels';
 import { blankValues, hasChanges, hasMeetingChanges, sameTimes, toCreateInput, toPeriod, toUpdateInput, valuesOf } from './form';
@@ -200,7 +201,7 @@ export function MeetingForm({ candidate, meeting }: MeetingFormProps) {
               validateTrigger="onBlur"
               rules={[
                 { required: true, whitespace: true, message: 'Enter an email' },
-                { type: 'email', transform: (value: string) => value.trim(), message: 'Enter a valid email address' },
+                { pattern: EMAIL, transform: (value: string) => value.trim(), message: 'Enter a valid email address' },
               ]}
               validateStatus={owner && 'error'}
               help={

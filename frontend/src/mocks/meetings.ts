@@ -1,5 +1,6 @@
 import { HttpResponse } from 'msw/http';
 import type { Activity, Candidate, CandidateDetail, Feedback, FeedbackInput, Meeting, MeetingCreateInput, MeetingUpdateInput, User } from '../api/types';
+import { EMAIL } from '../features/auth/rules';
 import { candidateHeading } from '../features/candidates/labels';
 import { db, newId } from './db';
 import { forbidden, invalid, MockError, notFound, secured } from './http';
@@ -63,7 +64,8 @@ export const checkLength = (field: string, value: string | undefined, max: numbe
 export function checkPerson(input: { name?: string; email?: string }, prefix = ''): Details {
   const details: Details = [];
   if (input.name !== undefined && !input.name.trim()) details.push({ field: `${prefix}name`, message: 'Name is required.' });
-  if (input.email !== undefined && !/^\S+@\S+\.\S+$/.test(input.email.trim())) {
+  // The same check as the forms, as the API checks every email the same way
+  if (input.email !== undefined && !EMAIL.test(input.email.trim())) {
     details.push({ field: `${prefix}email`, message: 'Enter a valid email address.' });
   }
   return [...details, ...checkLength(`${prefix}name`, input.name, 100), ...checkLength(`${prefix}email`, input.email, 254)];

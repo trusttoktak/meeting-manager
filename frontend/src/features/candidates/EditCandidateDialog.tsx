@@ -2,6 +2,7 @@ import { Form, Input, Select } from 'antd';
 import { ApiError } from '../../api/errors';
 import type { Candidate, CandidateUpdateInput } from '../../api/types';
 import { FormDialog } from '../../components/FormDialog';
+import { EMAIL } from '../auth/rules';
 import { positionLabels, positionOptions } from './labels';
 import { useUpdateCandidate } from './queries';
 import type { CandidateValues } from './types';
@@ -62,7 +63,7 @@ export function EditCandidateDialog({ candidate, onDirtyChange, onClosed }: Edit
         validateTrigger="onBlur"
         rules={[
           { required: true, whitespace: true, message: 'Enter an email' },
-          { type: 'email', transform: (value: string) => value.trim(), message: 'Enter a valid email address' },
+          { pattern: EMAIL, transform: (value: string) => value.trim(), message: 'Enter a valid email address' },
         ]}
         validateStatus={owner && 'error'}
         help={owner && `This email belongs to ${owner.name} (${positionLabels[owner.position]}).`}

@@ -2,10 +2,10 @@ import type { FormRule } from 'antd';
 import type { PasswordRule } from './types';
 
 /**
- * What the API accepts as an email after it has trimmed it: the email check of the zod library that it uses.
- * A looser check here would let the API answer in words of its own.
+ * What the API accepts as an email after it has trimmed it: the email check of the zod library that it uses. For every
+ * email that the user types, of a user or of a candidate. A looser check would let the API answer in words of its own.
  */
-const EMAIL = /^(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
+export const EMAIL = /^(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
 
 /** The same on Login and Sign Up (SPEC 4.6). The server trims the email, so it is sent as given. */
 export const emailRules: FormRule[] = [
