@@ -2,8 +2,8 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it, vi } from 'vitest';
-import { permissions } from '../../src/mocks/http';
 import { db, ids, signInAs } from '../../src/mocks/db';
+import { permissions } from '../../src/mocks/http';
 import { card, cardIn, dialog, idOf, meetingOf, NEXT, openCandidate, PAST, RUNNING, section, showTab, tab, titles } from '../candidate-steps';
 import { fillMeeting, submitButton } from '../meeting-form-steps';
 import { renderApp, setupMockApi } from '../render-app';
@@ -11,6 +11,8 @@ import { stubDevice } from '../system-theme';
 
 const server = setupMockApi();
 const WAKING = 'Waking up the server, this can take about a minute';
+/** When NEXT starts, which tells its buttons apart from those of other meetings */
+const NEXT_AT = 'Dec 18, 2026 · 10:00 AM';
 const serverError = () => HttpResponse.json({ error: { code: 'INTERNAL_ERROR', message: 'stack trace' } }, { status: 500 });
 
 /** The buttons and links of a card, without the email addresses */
@@ -83,7 +85,7 @@ describe('candidate summary (SPEC 4.4)', () => {
   it('is what "View Details" opens', async () => {
     signInAs(ids.recruiter);
     const { currentPath } = renderApp('/?mine=false&q=alice');
-    await userEvent.click((await screen.findAllByRole('link', { name: `View Details: ${NEXT}` }))[0] as HTMLElement);
+    await userEvent.click((await screen.findAllByRole('link', { name: `View Details: ${NEXT}, ${NEXT_AT}` }))[0] as HTMLElement);
     expect(await screen.findByRole('heading', { name: 'Alice', level: 1 })).toBeInTheDocument();
     expect(currentPath()).toBe(`/candidates/${ids.alice}`);
   });
@@ -308,7 +310,35 @@ describe('who may do what (SPEC 4.4)', () => {
   it('links to the edit form', async () => {
     await openCandidate();
     const { id } = meetingOf('Alice', NEXT);
-    expect(card(NEXT).getByRole('link', { name: `Edit Meeting: ${NEXT}` })).toHaveAttribute('href', `/meetings/${id}/edit`);
+    expect(card(NEXT).getByRole('link', { name: `Edit Meeting: ${NEXT}, ${NEXT_AT}` })).toHaveAttribute('href', `/meetings/${id}/edit`);
+  });
+
+  it('names the buttons of two meetings with the same title apart by their time, after the text shown (SPEC 4, every page; WCAG 2.5.3)', async () => {
+    // A second meeting without a title of its own gets the same one (SPEC 2).
+    db.meetings.push({ ...meetingOf('Alice', NEXT), id: 'second', startAt: '2026-12-22T07:00:00.000Z', endAt: '2026-12-22T08:00:00.000Z', feedback: [], activity: [] });
+    await openCandidate();
+    const info = section('Meeting Info');
+    expect(info.getAllByRole('heading', { name: NEXT, level: 2 })).toHaveLength(2);
+    for (const at of [NEXT_AT, 'Dec 22, 2026 · 2:00 PM']) {
+      expect(info.getByRole('link', { name: `Edit Meeting: ${NEXT}, ${at}` })).toHaveTextContent('Edit Meeting');
+      for (const text of ['Cancel Meeting', 'Add to Calendar', 'Activity', 'Delete']) {
+        expect(info.getByRole('button', { name: `${text}: ${NEXT}, ${at}` })).toHaveTextContent(text);
+      }
+    }
+    await showTab('History');
+    expect(card(PAST).getByRole('list', { name: `Feedback: ${PAST}, Dec 14, 2026 · 2:00 PM` })).toBeInTheDocument();
+  });
+
+  it('names apart a cancelled meeting and one booked again at its time with the same title (SPEC 4, every page)', async () => {
+    db.meetings.push({ ...meetingOf('Alice', PAST), id: 'cancelled', status: 'CANCELLED', feedback: [], activity: [] });
+    await openCandidate();
+    await showTab('History');
+    const history = section('History');
+    expect(history.getAllByRole('heading', { name: PAST, level: 2 })).toHaveLength(2);
+    for (const name of [`${PAST}, Dec 14, 2026 · 2:00 PM`, `${PAST}, Dec 14, 2026 · 2:00 PM, Cancelled`]) {
+      expect(history.getByRole('button', { name: `Delete: ${name}` })).toHaveTextContent('Delete');
+      expect(history.getByRole('button', { name: `Activity: ${name}` })).toHaveTextContent('Activity');
+    }
   });
 });
 
@@ -341,7 +371,7 @@ function countFileRequests() {
 }
 
 describe('Add to Calendar (SPEC 4.4)', () => {
-  const addToCalendar = () => card(NEXT).getByRole('button', { name: `Add to Calendar: ${NEXT}` });
+  const addToCalendar = () => card(NEXT).getByRole('button', { name: `Add to Calendar: ${NEXT}, ${NEXT_AT}` });
 
   it('saves the calendar file of the meeting', async () => {
     const files = recordSavedFiles();
@@ -387,7 +417,7 @@ describe('Add to Calendar (SPEC 4.4)', () => {
     change();
     await userEvent.click(button);
     expect(await screen.findByText(text)).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('button', { name: `Add to Calendar: ${NEXT}` })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: `Add to Calendar: ${NEXT}, ${NEXT_AT}` })).not.toBeInTheDocument());
     expect(files).toEqual([]);
   });
 
@@ -474,7 +504,7 @@ describe('Add to Calendar (SPEC 4.4)', () => {
     await openCandidate();
     change();
     await userEvent.click(addToCalendar());
-    await waitFor(() => expect(screen.queryByRole('button', { name: `Add to Calendar: ${NEXT}` })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: `Add to Calendar: ${NEXT}, ${NEXT_AT}` })).not.toBeInTheDocument());
     await waitFor(() => expect(tab('Meeting Info')).toHaveFocus());
   });
 

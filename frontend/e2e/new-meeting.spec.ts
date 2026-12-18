@@ -92,7 +92,8 @@ test(
         const card = cardOf(page, booked);
         await expect(card).toContainText(`${day} · ${start} – ${end}`);
         await expect(card).toContainText('Pending');
-        await expect(card.getByRole('link', { name: 'Edit Meeting' })).toBeVisible();
+        // The name tells this meeting apart from others with the same title by its start (SPEC 4, every page).
+        await expect(card.getByRole('link', { name: `Edit Meeting: ${booked}, ${day} · ${start}`, exact: true })).toBeVisible();
         await expect(card.getByRole('button', { name: /^Cancel Meeting/ })).toBeVisible();
         await expect(card.getByRole('button', { name: /^Delete/ })).toBeVisible();
         await expect(card.getByRole('button', { name: /^Add Feedback/ })).toHaveCount(0);

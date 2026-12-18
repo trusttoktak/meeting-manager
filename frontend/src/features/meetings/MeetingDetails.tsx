@@ -13,6 +13,7 @@ import { useAuth } from '../auth/useAuth';
 import type { MeetingAction } from '../candidates/types';
 import { ActivityList } from './ActivityList';
 import { Detail, TypeDetail } from './Detail';
+import { tellApart } from './labels';
 import { calendarFileKey, useCalendarFile } from './queries';
 import { StatusTag } from './StatusTag';
 
@@ -57,7 +58,8 @@ export function MeetingDetails({ meeting, now, onAction, onCalendarFile }: Meeti
   // Beside the first line of a text with more of them
   const atFirstLine = { alignSelf: 'start', height: token.fontSize * token.lineHeight };
   // Tells the buttons of the cards apart for a screen reader
-  const label = (text: string) => ({ 'aria-label': `${text}: ${title}`, children: text });
+  const of = `${title}, ${tellApart(meeting)}`;
+  const label = (text: string) => ({ 'aria-label': `${text}: ${of}`, children: text });
 
   return (
     <Card styles={{ body: { padding: isMobile ? token.padding : 20 } }}>
@@ -89,7 +91,7 @@ export function MeetingDetails({ meeting, now, onAction, onCalendarFile }: Meeti
       </Flex>
 
       {feedback.length > 0 && (
-        <Flex component="ul" aria-label={`Feedback: ${title}`} vertical gap={8} style={{ margin: `${token.marginSM}px 0 0`, padding: 0, listStyle: 'none' }}>
+        <Flex component="ul" aria-label={`Feedback: ${of}`} vertical gap={8} style={{ margin: `${token.marginSM}px 0 0`, padding: 0, listStyle: 'none' }}>
           {feedback.map((item) => (
             <FeedbackItem key={item.id} feedback={item} />
           ))}

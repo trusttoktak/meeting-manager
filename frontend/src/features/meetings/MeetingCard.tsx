@@ -6,6 +6,7 @@ import { formatPeriod } from '../../lib/dates';
 import { useIsMobile } from '../../theme/useMediaQuery';
 import { candidateHeading } from '../candidates/labels';
 import { Detail, TypeDetail } from './Detail';
+import { tellApart } from './labels';
 import { PillTag, StatusTag } from './StatusTag';
 
 interface MeetingCardProps {
@@ -47,7 +48,8 @@ export function MeetingCard({ meeting, isHistory = false }: MeetingCardProps) {
           </Flex>
         </Flex>
         {!isMobile && tags}
-        <LinkButton to={`/candidates/${candidate.id}`} block={isMobile} aria-label={`View Details: ${heading}`}>
+        {/* The same candidate can have several cards. */}
+        <LinkButton to={`/candidates/${candidate.id}`} block={isMobile} aria-label={`View Details: ${heading}, ${tellApart(meeting)}`}>
           View Details
         </LinkButton>
       </Flex>

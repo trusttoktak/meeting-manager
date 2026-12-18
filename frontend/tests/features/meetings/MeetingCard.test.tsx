@@ -93,10 +93,27 @@ describe('meeting card (SPEC 4.2)', () => {
 
   it.each([false, true])('links to the candidate, by a name that tells the cards apart (mobile: %s)', (mobile) => {
     stubDevice({ mobile });
-    show();
-    const link = screen.getByRole('link', { name: 'View Details: Alice – Software Engineer' });
-    expect(link).toHaveTextContent('View Details');
-    expect(link).toHaveAttribute('href', '/candidates/alice');
-    expect(screen.getAllByText('Confirmed')).toHaveLength(1);
+    // Two meetings of one candidate without a title of their own: the same heading and the same title (SPEC 2)
+    const later = { ...meeting, id: 'meeting-2', startAt: '2026-12-22T07:00:00.000Z', endAt: '2026-12-22T08:00:00.000Z' };
+    render(
+      <MemoryRouter>
+        <ThemeProvider>
+          <MeetingCard meeting={meeting} />
+          <MeetingCard meeting={later} />
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByRole('heading', { name: 'Alice – Software Engineer' })).toHaveLength(2);
+    for (const name of ['View Details: Alice – Software Engineer, Dec 18, 2026 · 10:00 AM', 'View Details: Alice – Software Engineer, Dec 22, 2026 · 2:00 PM']) {
+      const link = screen.getByRole('link', { name });
+      expect(link).toHaveTextContent('View Details');
+      expect(link).toHaveAttribute('href', '/candidates/alice');
+    }
+    expect(screen.getAllByText('Confirmed')).toHaveLength(2);
+  });
+
+  it('names a cancelled card apart from one booked again at its time', () => {
+    show({ status: 'CANCELLED' }, true);
+    expect(screen.getByRole('link', { name: 'View Details: Alice – Software Engineer, Dec 18, 2026 · 10:00 AM, Cancelled' })).toHaveTextContent('View Details');
   });
 });

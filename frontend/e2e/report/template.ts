@@ -122,7 +122,7 @@ export function reportSheets(summary: Summary, paths: PathRow[], steps: StepRow[
         [label('Expected results'), 'Written from SPEC in the tests, with the section in each row. Not taken from what the app did.'],
         [
           label('Names of elements'),
-          'The tests find elements by role and name, as a screen reader gives them. SPEC 4 asks that a name starts with the text that is shown. The rest of a name, such as "Role of <name>", "View Details: …" or "Feedback: <title>", is the form that the app uses.',
+          'The tests find elements by role and name, as a screen reader gives them. SPEC 4 asks that a name starts with the text that is shown. The rest of a name, such as "Role of <name>", "View Details: …" or "Feedback: <title>, <start>", is the form that the app uses.',
         ],
         [
           label('How layout is checked'),
