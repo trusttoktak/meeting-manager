@@ -5,7 +5,7 @@ The full behaviour is in [`docs/SPEC.md`](../docs/SPEC.md) and the contract in [
 
 ## Requirements
 
-- Node.js 22.22.2, 24.15.0 or later (tested with 24.24.0)
+- Node.js 22 (22.22.2 or later), 24 (24.15.0 or later), or 26 and later (tested with 24.24.0)
 - For `npm run dev`: the backend on port 3000 (see [`backend/README.md`](../backend/README.md))
 - For the end-to-end tests: Docker, and Chromium from Playwright or Google Chrome
 
@@ -19,7 +19,7 @@ npm run dev        # http://localhost:5173, with /api sent to the backend on por
 npm run dev:mock   # http://localhost:5173, with a mock API in the browser and no backend
 ```
 
-`dev:mock` answers the API with Mock Service Worker, following `docs/openapi.yaml`, including its errors. It has the same demo accounts as the backend, with the password in `src/mocks/db.ts`. Its data is kept in memory, so it starts again when the page reloads. The mock is never part of `npm run build`.
+`dev:mock` answers the API with Mock Service Worker, following `docs/openapi.yaml`, including its errors. It has the same demo accounts as the backend, with the same password, `Interview#2026`. Its data is kept in memory, so it starts again when the page reloads. The mock is never part of `npm run build`.
 
 ## Scripts
 

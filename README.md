@@ -3,7 +3,7 @@
 An internal web app for an HR team to schedule interviews with candidates: book meetings, assign interviewers, collect feedback after each round and record the outcome. Built as a take-home assignment for a Senior Full Stack position.
 
 **Live demo:** https://meeting-manager-ve73.onrender.com
-The demo runs on free plans. After 15 minutes without use the server sleeps, so the first request can take about a minute. The page shows "Waking up the server, this can take about a minute" and retries by itself.
+The demo runs on free plans. After 15 minutes without use the server sleeps, so the first request can take about a minute. The page shows "Waking up the server, this can take about a minute" and retries by itself for about a minute and a half. If the server is still not up by then, the page says "Couldn't load the page": press Try again.
 
 ## Demo accounts
 
@@ -31,7 +31,7 @@ Open http://localhost:8080. On start the backend waits for the database, applies
 - PostgreSQL is published on `localhost:5433` only, so it does not clash with a local PostgreSQL.
 - The values in `docker-compose.yml` are for local use. Set real secrets when deploying.
 
-To work on one side without Docker, see [`backend/README.md`](backend/README.md) and [`frontend/README.md`](frontend/README.md). The frontend can also run with no backend at all, on a mock API that follows the contract.
+To run one side on its own, outside Docker Compose, see [`backend/README.md`](backend/README.md) and [`frontend/README.md`](frontend/README.md). The backend still needs PostgreSQL 18, which its README runs in Docker. The frontend can also run with no backend at all, on a mock API that follows the contract.
 
 ## Features
 

@@ -27,7 +27,7 @@ Every section is labelled **Assignment** or **Added**. Screens are from the app 
 
 ## Getting started
 
-**Open the app** at https://meeting-manager-ve73.onrender.com, or run it on your own machine with `docker compose up --build` and open http://localhost:8080 (see the [README](../README.md#run-it-locally)). The online demo sleeps after 15 minutes without use, so the first page can take about a minute. The page says "Waking up the server, this can take about a minute" and keeps trying by itself.
+**Open the app** at https://meeting-manager-ve73.onrender.com, or run it on your own machine with `docker compose up --build` and open http://localhost:8080 (see the [README](../README.md#run-it-locally)). The online demo sleeps after 15 minutes without use, so the first page can take about a minute. The page says "Waking up the server, this can take about a minute" and keeps trying by itself for about a minute and a half. If the server is still not up by then, the page says "Couldn't load the page": press **Try again**.
 
 **Sign in** with one of the demo accounts. They all use the password `Interview#2026`, published on purpose, and all data is made up.
 

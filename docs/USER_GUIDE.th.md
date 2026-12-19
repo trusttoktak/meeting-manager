@@ -27,7 +27,7 @@ Candidate Meeting Scheduler เป็นระบบสำหรับทีม 
 
 ## <a id="getting-started"></a>เริ่มต้นใช้งาน
 
-**เปิดแอป** ที่ https://meeting-manager-ve73.onrender.com หรือรันในเครื่องตัวเองด้วย `docker compose up --build` แล้วเปิด http://localhost:8080 (ดูวิธีใน [README](../README.md#run-it-locally)) เว็บ demo จะหยุดทำงานเมื่อไม่มีผู้ใช้ 15 นาที การเปิดหน้าแรกจึงอาจใช้เวลาประมาณ 1 นาที ระหว่างนั้นหน้าเว็บจะแสดง "Waking up the server, this can take about a minute" และลองเชื่อมต่อใหม่เอง
+**เปิดแอป** ที่ https://meeting-manager-ve73.onrender.com หรือรันในเครื่องตัวเองด้วย `docker compose up --build` แล้วเปิด http://localhost:8080 (ดูวิธีใน [README](../README.md#run-it-locally)) เว็บ demo จะหยุดทำงานเมื่อไม่มีผู้ใช้ 15 นาที การเปิดหน้าแรกจึงอาจใช้เวลาประมาณ 1 นาที ระหว่างนั้นหน้าเว็บจะแสดง "Waking up the server, this can take about a minute" และลองเชื่อมต่อใหม่เองประมาณหนึ่งนาทีครึ่ง ถ้า server ยังไม่พร้อม หน้าเว็บจะแสดง "Couldn't load the page" ให้กด **Try again**
 
 **Login** ด้วยบัญชี demo ทุกบัญชีใช้รหัสผ่าน `Interview#2026` ซึ่งเปิดเผยโดยตั้งใจ และข้อมูลทั้งหมดเป็นข้อมูลสมมติ
 
