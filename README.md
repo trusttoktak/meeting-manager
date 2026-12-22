@@ -138,6 +138,7 @@ I built this with AI coding agents (Claude Code), set up the way a small team wo
 - [`docs/SPEC.md`](docs/SPEC.md): the specification, in Thai
 - [`docs/openapi.yaml`](docs/openapi.yaml): the API contract
 - [`docs/wireframes/`](docs/wireframes) and [`docs/design/`](docs/design): screens, light and dark
+- [Figma file](https://www.figma.com/design/SAuA2mQM0XB2MH1XbNmFNr/Candidate-Meeting-Scheduler): the same screens as `docs/design/`, light and dark, with text you can edit
 - [`docs/e2e/`](docs/e2e): the Excel report of a full end-to-end run on commit `84f9545`, with a screenshot of every step
 - [`backend/README.md`](backend/README.md): running the backend on its own, scripts, environment variables and API summary
 - [`frontend/README.md`](frontend/README.md): running the frontend on its own or on a mock API, scripts, project structure and how to run each kind of test
