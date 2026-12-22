@@ -9,9 +9,13 @@ import { ThemeContext } from './useTheme';
 const formConfig = { styles: { label: { fontWeight: 500 } } };
 
 // A long dialog scrolls between its title and its buttons (SPEC 4.8). The 4px leave room for the ring around a field in focus.
+// On a phone, two long buttons do not fit beside each other. antd only keeps them apart sideways, with the same 8px.
 const modalConfig = {
   centered: true,
-  styles: { body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto', marginInline: -4, paddingInline: 4 } },
+  styles: {
+    body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto', marginInline: -4, paddingInline: 4 },
+    footer: { display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', rowGap: 8 },
+  },
 } as const;
 
 // Also read by the inline script in index.html
