@@ -51,6 +51,15 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    # Healthy once nginx answers, so `docker compose up --wait` does not end before the app can be opened.
+    # Every second while it starts, then every 30 s, so its line in the nginx log does not bury the others.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:$${PORT}/ || exit 1"]
+      start_period: 60s
+      start_interval: 1s
+      interval: 30s
+      timeout: 3s
+      retries: 3
 
 volumes:
   db-data:
