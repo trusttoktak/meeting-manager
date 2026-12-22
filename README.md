@@ -90,7 +90,7 @@ The brief left these open, so each was decided with a reason. The full list, in 
 
 - **Backend:** integration tests against a real PostgreSQL database, with no mocked Prisma. They cover every endpoint, the rules R1–R14 (each test is named after its rule), permissions for both roles, and bookings sent at the same moment.
 - **Frontend:** component tests with React Testing Library and MSW answering from the contract. They cover forms, password rules, error messages, expired sessions, and buttons by meeting status and role.
-- **End to end:** Playwright, against the whole app as Docker Compose runs it: sign up and approval, booking a meeting through to deleting it (also on a 360px phone in the dark theme), an interviewer giving feedback, and every page at 360, 768 and 1280px in both themes. Each run writes one Excel report that shows a screenshot of every step and every layout check beside its row, and lists what was not tested and why. The report of a full run on commit `259f011`, after which only documents changed, is [`docs/e2e/e2e-report-2026-12-22-0916.xlsx`](docs/e2e/e2e-report-2026-12-22-0916.xlsx). CI runs them again on every push. To run them, see [`frontend/README.md`](frontend/README.md#end-to-end-tests).
+- **End to end:** Playwright, against the whole app as Docker Compose runs it: sign up and approval, booking a meeting through to deleting it (also on a 360px phone in the dark theme), an interviewer giving feedback, and every page at 360, 768 and 1280px in both themes. Each run writes one Excel report that shows a screenshot of every step and every layout check beside its row, and lists what was not tested and why. The report of a full run on commit `84f9545`, after which only documents changed, is [`docs/e2e/e2e-report-2026-12-22-1150.xlsx`](docs/e2e/e2e-report-2026-12-22-1150.xlsx). CI runs them again on every push. To run them, see [`frontend/README.md`](frontend/README.md#end-to-end-tests).
 - **CI** (GitHub Actions, on every pull request and every push to `main`): lint, typecheck, test and build for each side, a check that the API types match the contract, then the whole stack is built with Compose, checked through nginx and put through the end-to-end tests, whose report and screenshots are kept for 14 days. Render deploys only after CI passes on `main`: both services have Auto-Deploy set to "After CI Checks Pass", so Render waits for the GitHub checks of each commit.
 
 ## Limitations
@@ -136,6 +136,6 @@ I built this with AI coding agents (Claude Code), set up the way a small team wo
 - [`docs/SPEC.md`](docs/SPEC.md): the specification, in Thai
 - [`docs/openapi.yaml`](docs/openapi.yaml): the API contract
 - [`docs/wireframes/`](docs/wireframes) and [`docs/design/`](docs/design): screens, light and dark
-- [`docs/e2e/`](docs/e2e): the Excel report of a full end-to-end run on commit `259f011`, with a screenshot of every step
+- [`docs/e2e/`](docs/e2e): the Excel report of a full end-to-end run on commit `84f9545`, with a screenshot of every step
 - [`backend/README.md`](backend/README.md): running the backend on its own, scripts, environment variables and API summary
 - [`frontend/README.md`](frontend/README.md): running the frontend on its own or on a mock API, scripts, project structure and how to run each kind of test
