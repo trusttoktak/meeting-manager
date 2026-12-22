@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { migrateDatabase, waitForDatabase } from './lib/database.js';
 import { parseEnv } from './lib/env.js';
+import { closeServer, keepConnectionsOpen } from './lib/http-server.js';
 import { logger } from './lib/logger.js';
 import { createPrismaClient } from './lib/prisma.js';
 import { seedDatabase } from './seed.js';
@@ -22,8 +23,11 @@ async function start(): Promise<void> {
     if (error) fail(error);
     logger.info({ port: env.PORT }, 'Server is listening');
   });
+  keepConnectionsOpen(server);
   stop = () => {
-    server.close(() => void db.$disconnect().finally(() => process.exit(0)));
+    void closeServer(server)
+      .then(() => db.$disconnect())
+      .finally(() => process.exit(0));
   };
 }
 
