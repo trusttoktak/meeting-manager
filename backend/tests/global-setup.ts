@@ -9,12 +9,14 @@ export default async function setup(): Promise<void> {
   await removeLeftovers(url);
 }
 
-/** Some tests add this constraint to make a write fail. It stays behind when someone stops the tests halfway. */
+/** Some tests make a write fail or change the time zone. That stays behind when someone stops the tests halfway. */
 async function removeLeftovers(url: string): Promise<void> {
   const db = createPrismaClient(url);
   try {
     await db.$executeRaw`ALTER TABLE meeting_activities DROP CONSTRAINT IF EXISTS always_fails`;
     await db.$executeRaw`ALTER TABLE feedback DROP CONSTRAINT IF EXISTS always_fails`;
+    await db.$executeRaw`
+      DO $$ BEGIN EXECUTE format('ALTER DATABASE %I RESET timezone', current_database()); END $$`;
   } finally {
     await db.$disconnect();
   }
