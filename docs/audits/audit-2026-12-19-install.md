@@ -13,7 +13,7 @@
 
 ### แต่ละขั้น
 
-**1. Clone** (2 วินาที): `git clone https://github.com/trusttoktak/meeting-manager.git .` ลง `D:\tmp\mm-install` ได้ commit `a3951b7`
+**1. Clone** (2 วินาที): `git clone https://github.com/trusttoktak/meeting-manager.git .` ลง `<temp>/mm-install` ได้ commit `a3951b7`
 
 **2. README หลัก "Run it locally"** (ประมาณ 8 นาที)
 - `docker compose up --build`: ขึ้นครบใน 14 วินาที เพราะเครื่องนี้มี build cache อยู่แล้ว เครื่องใหม่จะนานกว่านี้แต่วัดไม่ได้เพราะห้ามลบ cache พอร์ต 8080, 5433, 3000 และ 5173 ว่างก่อนเริ่ม จึงไม่มีพอร์ตชน
@@ -118,7 +118,7 @@
 - `mm-verify-*` ไม่ได้แตะและยังรันอยู่
 - ที่ยังเหลือโดยตั้งใจ: image `meeting-manager-backend` และ `meeting-manager-frontend` (ห้ามลบ image) และในโฟลเดอร์ clone มี `node_modules`, `backend/.env`, `dist` ซึ่งเกิดจากการทำตามเอกสาร ไม่อยู่ใน git และ `git status` ยังว่าง
 
-### ไฟล์หลักฐานใน `D:\tmp\mm-install-scripts\`
+### ไฟล์หลักฐานใน `<temp>/mm-install-scripts/`
 - ภาพหน้าจอทั้งหมด 66 ภาพอยู่ใน `shots\` ภาพเด่น:
   - `shots\local-recruiter-home.png`
   - `shots\F-01-nok-refused.png`

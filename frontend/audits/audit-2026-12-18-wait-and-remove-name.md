@@ -51,7 +51,7 @@
 - `npm run lint` ผ่าน (exit 0)
 - `npx vitest run` สองไฟล์ที่แก้: 102 passed
 - `npm test` ทั้งชุด worker เต็มเครื่อง: 40 files / 675 tests passed (95.9 วินาที)
-- ทดลองย้อนเป็นค่าเดิม 1 วินาที ผ่าน config ใน scratchpad โดยไม่แก้ไฟล์ใน repo (`C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\audit-timeout\vitest.audit.config.mts`) รันทั้งชุด 2 รอบ ผ่านทั้งคู่ จึงยังทำให้ล้มซ้ำไม่ได้
+- ทดลองย้อนเป็นค่าเดิม 1 วินาที ผ่าน config ใน scratchpad โดยไม่แก้ไฟล์ใน repo (`<scratchpad>/audit-timeout/vitest.audit.config.mts`) รันทั้งชุด 2 รอบ ผ่านทั้งคู่ จึงยังทำให้ล้มซ้ำไม่ได้
 - รอบ verbose บอกเวลาของ test แรกในแต่ละไฟล์หน้าได้ 0.47–1.27 วินาที เช่น DashboardPage "shows the next meetings first" ใช้ 842 ms ใกล้ขีด 1 วินาทีมาก เหตุผลใน comment จึงฟังขึ้น แต่ยังไม่ได้พิสูจน์ด้วยการทำให้ล้มซ้ำ
 
 ## 🟡 ควรปรับ
@@ -83,7 +83,7 @@
 - (ก) `frontend/tests/setup.ts` อย่างเดียว
 - (ข) `InterviewersField.tsx` กับ test สองไฟล์
 
-ไม่ได้แก้ไฟล์ใดใน repo ไฟล์ที่สร้างอยู่ใน scratchpad เท่านั้น: `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\audit-timeout\` (`vitest.audit.config.mts`, `default-timeout.ts`, `verbose.txt`)
+ไม่ได้แก้ไฟล์ใดใน repo ไฟล์ที่สร้างอยู่ใน scratchpad เท่านั้น: `<scratchpad>/audit-timeout/` (`vitest.audit.config.mts`, `default-timeout.ts`, `verbose.txt`)
 
 ## การจัดการ
 

@@ -137,15 +137,15 @@
    - b. SPEC 5 ให้แสดง "Times shown in …" เหนือข้อมูลเวลาของหน้า หน้า Team แสดง "Signed up <วันที่>" ที่แปลงตาม timezone แล้ว (`TeamPage.tsx:149`) แต่ไม่มีบรรทัดนี้ ภาพ `design/7-team.svg` ก็ไม่มี ควรถามว่าการแสดงแค่วันที่นับเป็นข้อมูลเวลาหรือไม่
 
 ### ไฟล์ที่ตรวจ
-- `D:\Code\egg-meeting-manager\frontend\src\pages\SignUpPage.tsx`
-- `D:\Code\egg-meeting-manager\frontend\src\pages\TeamPage.tsx`
-- `D:\Code\egg-meeting-manager\frontend\src\features\team\{types,labels,queries}.ts`
-- `D:\Code\egg-meeting-manager\frontend\src\features\auth\{rules.ts,PasswordRules.tsx,session.ts,types.ts}`
-- `D:\Code\egg-meeting-manager\frontend\src\components\{AppHeader,PasswordInput,ScreenReaderText}.tsx`
-- `D:\Code\egg-meeting-manager\frontend\src\pages\LoginPage.tsx`
-- `D:\Code\egg-meeting-manager\frontend\src\routes.tsx`
-- `D:\Code\egg-meeting-manager\frontend\tests\pages\{SignUpPage,TeamPage,LoginPage}.test.tsx`
-- `D:\Code\egg-meeting-manager\frontend\tests\features\auth\{rules.test.ts,session.test.tsx}`
+- `frontend/src/pages/SignUpPage.tsx`
+- `frontend/src/pages/TeamPage.tsx`
+- `frontend/src/features/team/{types,labels,queries}.ts`
+- `frontend/src/features/auth/{rules.ts,PasswordRules.tsx,session.ts,types.ts}`
+- `frontend/src/components/{AppHeader,PasswordInput,ScreenReaderText}.tsx`
+- `frontend/src/pages/LoginPage.tsx`
+- `frontend/src/routes.tsx`
+- `frontend/tests/pages/{SignUpPage,TeamPage,LoginPage}.test.tsx`
+- `frontend/tests/features/auth/{rules.test.ts,session.test.tsx}`
 
 ไม่ได้แก้ไฟล์ใด ๆ และไม่ได้เปิด `audits/`, `sessions/` หรือ `STATUS.md`
 

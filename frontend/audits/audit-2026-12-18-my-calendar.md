@@ -14,7 +14,7 @@
 - `npm run lint`: ผ่าน (exit 0)
 - `npx vitest run --maxWorkers=2 tests/pages/CalendarPage.test.tsx tests/mocks/handlers.test.ts`: 2 ไฟล์ 65 test ผ่าน
 - `npx vitest run --maxWorkers=2 tests/components/AppHeader.test.tsx tests/lib/dates.test.ts tests/theme`: 5 ไฟล์ 39 test ผ่าน
-- คำนวณค่า token จริงของ antd ด้วย `theme.getDesignToken` (ตั้ง seed, algorithm และ colorLink ตาม `src/theme/tokens.ts`) แล้วคำนวณ contrast แบบ WCAG ทุกอย่างเป็นการอ่านค่าอย่างเดียว สคริปต์อยู่ที่ `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\tokens.mjs` และ `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\contrast.mjs`
+- คำนวณค่า token จริงของ antd ด้วย `theme.getDesignToken` (ตั้ง seed, algorithm และ colorLink ตาม `src/theme/tokens.ts`) แล้วคำนวณ contrast แบบ WCAG ทุกอย่างเป็นการอ่านค่าอย่างเดียว สคริปต์อยู่ที่ `<scratchpad>/tokens.mjs` และ `<scratchpad>/contrast.mjs`
 
 ---
 

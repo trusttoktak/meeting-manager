@@ -8,13 +8,13 @@
 
 ไม่พบ 🔴 พบ 🟡 7 ข้อ โค้ดตรงกับ spec ในขอบเขตที่ตรวจ ส่วนที่เหลือเป็น race condition, accessibility และ test ที่ขาด
 
-**คำสั่งที่รันจริง (ใน `D:\Code\egg-meeting-manager\frontend`)**
+**คำสั่งที่รันจริง (ใน `frontend`)**
 - `npm run typecheck`: exit 0
 - `npm run lint`: exit 0
 - `npm test`: ผ่านทั้ง 40 ไฟล์ 663 test, exit 0
 - ไม่ได้รัน `build`, e2e และไม่ได้เปิด browser เพราะไม่อยู่ในคำสั่งที่อนุญาต
 
-Path ด้านล่างอยู่ใต้ `D:\Code\egg-meeting-manager\frontend\`
+Path ด้านล่างอยู่ใต้ `frontend/`
 
 ## ไล่ spec ทีละข้อ
 

@@ -10,7 +10,7 @@
 
 ไม่พบข้อที่เป็น 🔴 เจอ 🟡 5 ข้อ ข้อที่สำคัญที่สุดคือ 🟡1 ซึ่งเป็น regression ที่ diff นี้ทำให้เกิดขึ้นเอง
 
-**คำสั่งที่รันจริง** (ใน `D:\Code\egg-meeting-manager\frontend`)
+**คำสั่งที่รันจริง** (ใน `frontend`)
 - `npm run typecheck`: exit 0
 - `npm run lint`: exit 0
 - `npm test`: 40 ไฟล์ 670 test ผ่านทั้งหมด

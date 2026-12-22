@@ -77,7 +77,7 @@
 
 5. **การต่อภาพใน reporter ไม่มี test และยังไม่มีการรันจริงหลังแก้**
    - ส่วนที่ต่อภาพอยู่ที่ `excel-reporter.ts:54-61, 155, 198`
-   - รายงานล่าสุด `D:\Code\egg-meeting-manager\frontend\test-results\e2e\e2e-report-2026-12-18-1109.xlsx` (11:13, 16.9 KB, 12 ส่วน ไม่มี `xl/media/` หรือ `xl/drawings/`) เก่ากว่าการแก้ `xlsx.ts` (14:41)
+   - รายงานล่าสุด `frontend/test-results/e2e/e2e-report-2026-12-18-1109.xlsx` (11:13, 16.9 KB, 12 ส่วน ไม่มี `xl/media/` หรือ `xl/drawings/`) เก่ากว่าการแก้ `xlsx.ts` (14:41)
    - จากการอ่าน path ตรงกัน: `step.ts:47` เขียนภาพไปที่ `path.join(OUT_DIR, shot)` และ `readShot` อ่านจาก path เดียวกัน แต่ถ้าวันหลัง path เพี้ยน (เช่นใช้ `SHOTS_DIR` จน `shots/` ซ้อนกัน) ทุกแถวจะขึ้น "None" เงียบ ๆ และไม่มี test ไหนจับได้
    - ข้อ (6) Excel ไม่ขอซ่อม, ข้อ (7) ขนาดไฟล์ และหน้าตาจริงต้องรอผลรันกับ Compose แล้วเปิดใน Excel
 

@@ -15,8 +15,8 @@
 - `npx vitest run --maxWorkers=2` กับ 3 ไฟล์ในขอบเขต (`CalendarPage`, `handlers`, `tokens`): 87/87 ผ่าน
 - `npx vitest run --maxWorkers=2` กับ test เดิมที่เกี่ยวข้อง (`AppHeader`, `dates`, `TeamPage`, `ThemeProvider`): 51/51 ผ่าน
 - ไม่มีคำสั่งไหนค้าง
-- แปลงภาพออกแบบ 10-calendar.svg ทั้งธีมสว่างและมืดเป็น PNG ด้วย headless Chromium เพื่อเปิดดู (ไฟล์อยู่ที่ `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\cal-light.png` และ `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\cal-dark.png`)
-- รันสคริปต์ตรวจช่วงวันของตารางเมื่อมี DST ที่ `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\audit-cal-r1\grid.cjs`
+- แปลงภาพออกแบบ 10-calendar.svg ทั้งธีมสว่างและมืดเป็น PNG ด้วย headless Chromium เพื่อเปิดดู (ไฟล์อยู่ที่ `<scratchpad>/cal-light.png` และ `<scratchpad>/cal-dark.png`)
+- รันสคริปต์ตรวจช่วงวันของตารางเมื่อมี DST ที่ `<scratchpad>/audit-cal-r1/grid.cjs`
 
 ### ไล่ spec ทีละข้อ
 

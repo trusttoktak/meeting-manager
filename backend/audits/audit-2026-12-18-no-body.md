@@ -8,7 +8,7 @@
 
 ## ผลตรวจ: ไม่พบ 🔴 และไม่พบ 🟡
 
-**รันจริง** (ที่ D:\Code\egg-meeting-manager\backend)
+**รันจริง** (ที่ backend)
 - `npm run typecheck`: exit 0
 - `npm run lint`: exit 0
 - `npm test`: 23 ไฟล์ 389 test ผ่านหมด (มีแค่ DeprecationWarning ของ pg เรื่อง `client.query()` ซึ่งไม่เกี่ยวกับ diff นี้)

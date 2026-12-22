@@ -75,13 +75,13 @@
 ไม่พบในส่วนที่เปลี่ยนรอบนี้
 
 ## ไฟล์ที่เกี่ยวข้อง
-- `D:\Code\egg-meeting-manager\frontend\src\features\meetings\MeetingForm.tsx` (บรรทัด 109-118)
-- `D:\Code\egg-meeting-manager\frontend\tests\pages\NewMeetingPage.test.tsx` (บรรทัด 450-472)
-- `D:\Code\egg-meeting-manager\frontend\src\features\auth\session.ts`
-- `D:\Code\egg-meeting-manager\frontend\src\api\queryClient.ts`
-- `D:\Code\egg-meeting-manager\frontend\src\features\auth\RequireAuth.tsx`
-- `D:\Code\egg-meeting-manager\frontend\src\components\LeaveGuard.tsx`
-- ผลรัน test ทั้งชุด: `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\l2\r5-audit-fulltest.txt`
+- `frontend/src/features/meetings/MeetingForm.tsx` (บรรทัด 109-118)
+- `frontend/tests/pages/NewMeetingPage.test.tsx` (บรรทัด 450-472)
+- `frontend/src/features/auth/session.ts`
+- `frontend/src/api/queryClient.ts`
+- `frontend/src/features/auth/RequireAuth.tsx`
+- `frontend/src/components/LeaveGuard.tsx`
+- ผลรัน test ทั้งชุด: `<scratchpad>/l2/r5-audit-fulltest.txt`
 
 ## การจัดการ
 

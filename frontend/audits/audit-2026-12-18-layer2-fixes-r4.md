@@ -10,7 +10,7 @@
 ## สรุปผล
 ไม่พบ 🔴 พบ 🟡 5 ข้อ ทุกข้อเป็นกรณีขอบหรือเรื่องคุณภาพของ test ไม่มีข้อไหนผิด SPEC ตรง ๆ
 
-## คำสั่งที่รันจริง (ใน `D:\Code\egg-meeting-manager\frontend`)
+## คำสั่งที่รันจริง (ใน `frontend`)
 - ตรวจแล้วว่า diff ที่ได้รับตรงกับ `git diff HEAD -- frontend ':!frontend/README.md' ':!frontend/audits'` ณ ตอนตรวจ (`diff -q` ได้ SAME)
 - `npm run typecheck` → EXIT 0
 - `npm run lint` → EXIT 0
@@ -133,7 +133,7 @@
 ## หมายเหตุ
 - e2e ที่ใช้ชื่อปุ่มแบบ string โดยไม่มี `exact` เช่น `candidate.spec.ts:170` `Feedback: ${title}` และ `new-meeting.spec.ts:100/110/162` `'Edit Meeting'` ยังตรงกับชื่อใหม่ เพราะ Playwright จับคู่แบบ substring ไม่ได้รัน e2e เพราะอยู่นอกคำสั่งที่อนุญาต
 - ไม่ได้แก้ไฟล์ใด ๆ และไม่ได้เปิด `audits/`, `sessions/` หรือ `STATUS.md`
-- ผล test เก็บไว้ที่ `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\l2\r4-test.txt` (รอบแรกที่ล้ม 1 ข้อ) และ `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\l2\r4-test-2.txt` (รอบที่สองผ่านครบ)
+- ผล test เก็บไว้ที่ `<scratchpad>/l2/r4-test.txt` (รอบแรกที่ล้ม 1 ข้อ) และ `<scratchpad>/l2/r4-test-2.txt` (รอบที่สองผ่านครบ)
 
 ## การจัดการ
 

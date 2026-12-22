@@ -8,7 +8,7 @@
 
 ผลตรวจ: diff ของ backend (`GET /auth/me` ตอบ 200 แทน 401 เมื่อไม่มี session) ตรง spec ทุกข้อที่ได้รับมอบหมาย ไม่พบ 🔴 พบ 🟡 1 ข้อ คือมีช่องว่างใน test ส่วนอีกเรื่องเป็นข้อสังเกตนอกขอบเขตเกี่ยวกับ frontend
 
-### สิ่งที่รันจริง (ที่ D:\Code\egg-meeting-manager\backend, Node v24.24.0)
+### สิ่งที่รันจริง (ที่ backend, Node v24.24.0)
 - `npm run typecheck`: ผ่าน ไม่มี error
 - `npm run lint`: ผ่าน ไม่มี error
 - `npm test`: 22 ไฟล์ 369 test ผ่านทั้งหมด (มี DeprecationWarning ของ pg เรื่อง client.query ซ้อนกัน ซึ่งไม่เกี่ยวกับ diff นี้)

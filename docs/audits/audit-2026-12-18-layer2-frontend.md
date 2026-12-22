@@ -1,7 +1,7 @@
 # Audit ชั้น 2: Frontend ทั้งระบบเทียบ SPEC และ SPEC เทียบโจทย์ (ล่วงหน้า)
 
 - วันที่: 18 ธ.ค. 2026 · ผู้เปิดผู้ตรวจ: Lead · ผู้ตรวจ: subagent ใหม่ ไม่เคยเห็นบทสนทนา
-- สิ่งที่ตรวจ: สำเนาของ HEAD `2f54aa2` + งานที่รอ commit (หัวเว็บแท็บเล็ต, console error ใน E2E, ภาพใน Excel, type ใหม่, backend body) + เอกสารปัจจุบัน (tree `29fe3cd1`) ที่ `D:\tmp\mm-lead\audit-l2fe\`
+- สิ่งที่ตรวจ: สำเนาของ HEAD `2f54aa2` + งานที่รอ commit (หัวเว็บแท็บเล็ต, console error ใน E2E, ภาพใน Excel, type ใหม่, backend body) + เอกสารปัจจุบัน (tree `29fe3cd1`) ที่ `<temp>/audit-l2fe/`
 - ขอบเขต: `frontend/src/` และ `frontend/tests/` ไม่รวม `frontend/e2e/` และ `frontend/tests/e2e/` · โจทย์: `assignment.txt` (ดึงจาก `20251009_Software Engineer_WebApp_Interview.docx`) และ `docs/wireframes/`
 - prompt: ตามแม่แบบใน `CLAUDE.md` เพิ่มส่วนเทียบ SPEC กับโจทย์ของชั้น 2
 
@@ -14,7 +14,7 @@
 - **พบ 🟡 6 ข้อ** ข้อที่ควรแก้ก่อนคือข้อ 1: ชื่อปุ่มสำหรับโปรแกรมอ่านหน้าจอซ้ำกันได้บน Candidate Summary (SPEC บรรทัด 267)
 - **โจทย์เทียบ SPEC:** ทุกข้อในโจทย์และ wireframe 1–4 มีใน SPEC และ frontend ทำแล้ว ข้อที่ทำต่างจากโจทย์มีเหตุผลเขียนไว้ใน SPEC ทุกข้อ ไม่พบข้อที่ "ทำต่างโดยไม่มีเหตุผล"
 
-## สิ่งที่รันจริง (ใน `D:\tmp\mm-lead\audit-l2fe\frontend`)
+## สิ่งที่รันจริง (ใน `<temp>/audit-l2fe/frontend`)
 | คำสั่ง | ผล |
 |---|---|
 | `npm run typecheck` | ผ่าน (exit 0) |
@@ -165,16 +165,16 @@
 ---
 
 ## ไฟล์ที่อ้างถึง (path เต็ม)
-- `D:\tmp\mm-lead\audit-l2fe\frontend\src\features\meetings\MeetingDetails.tsx` (🟡 1)
-- `D:\tmp\mm-lead\audit-l2fe\frontend\src\features\meetings\MeetingCard.tsx` (🟡 1)
-- `D:\tmp\mm-lead\audit-l2fe\frontend\tests\features\meetings\MeetingCard.test.tsx` (🟡 1, test)
-- `D:\tmp\mm-lead\audit-l2fe\frontend\src\features\meetings\MeetingForm.tsx` (🟡 2, 3)
-- `D:\tmp\mm-lead\audit-l2fe\frontend\src\features\candidates\EditCandidateDialog.tsx` (🟡 2)
-- `D:\tmp\mm-lead\audit-l2fe\frontend\src\mocks\meetings.ts` (🟡 2, regex ของ mock)
-- `D:\tmp\mm-lead\audit-l2fe\frontend\src\pages\NewMeetingPage.tsx` (🟡 3)
-- `D:\tmp\mm-lead\audit-l2fe\frontend\src\features\meetings\queries.ts` (🟡 4, 6)
-- `D:\tmp\mm-lead\audit-l2fe\frontend\src\features\candidates\InterviewNotes.tsx` (🟡 5)
-- `D:\tmp\mm-lead\audit-l2fe\frontend\src\features\meetings\InterviewersField.tsx` (🟡 6)
+- `frontend/src/features/meetings/MeetingDetails.tsx` (🟡 1)
+- `frontend/src/features/meetings/MeetingCard.tsx` (🟡 1)
+- `frontend/tests/features/meetings/MeetingCard.test.tsx` (🟡 1, test)
+- `frontend/src/features/meetings/MeetingForm.tsx` (🟡 2, 3)
+- `frontend/src/features/candidates/EditCandidateDialog.tsx` (🟡 2)
+- `frontend/src/mocks/meetings.ts` (🟡 2, regex ของ mock)
+- `frontend/src/pages/NewMeetingPage.tsx` (🟡 3)
+- `frontend/src/features/meetings/queries.ts` (🟡 4, 6)
+- `frontend/src/features/candidates/InterviewNotes.tsx` (🟡 5)
+- `frontend/src/features/meetings/InterviewersField.tsx` (🟡 6)
 
 ระหว่างตรวจไม่ได้แก้ไฟล์ใดเลย ไฟล์เดียวที่สร้างคือไฟล์ชั่วคราวใน scratchpad (type ที่สร้างจาก openapi และ PNG ที่ render จาก design SVG)
 

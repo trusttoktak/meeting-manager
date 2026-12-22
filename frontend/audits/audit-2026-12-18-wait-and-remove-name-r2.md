@@ -92,7 +92,7 @@
   - ถ้าคนที่เลือกไว้หายไปจาก `/interviewers` บนหน้า New ป้ายและปุ่มจะเป็น "…" และ "Remove …" (`InterviewersField.tsx:94,97`) ถ้ามีหลายคน ชื่อปุ่มก็ซ้ำกัน
   - error ที่ช่อง Start ว่า "Dan is busy at this time." ไม่ระบุอีเมล ถ้ามี Dan สองคนจะไม่รู้ว่าคนไหน (เห็นรูปแบบข้อความที่ `NewMeetingPage.test.tsx:859`)
 
-Output ของการรัน test อยู่ที่ `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\flaky\audit-r2-full.txt` และ `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\flaky\audit-r2-full-verbose.txt`
+Output ของการรัน test อยู่ที่ `<scratchpad>/flaky/audit-r2-full.txt` และ `<scratchpad>/flaky/audit-r2-full-verbose.txt`
 
 ## การจัดการ
 

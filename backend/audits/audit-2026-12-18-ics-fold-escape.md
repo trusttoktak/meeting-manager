@@ -50,11 +50,11 @@
 ไม่พบสิ่งที่ทำงานผิด ไม่ปลอดภัย หรือไม่ตรง spec ในโค้ดของ endpoint นี้
 
 ไฟล์ที่เกี่ยวข้อง:
-- D:\Code\egg-meeting-manager\backend\tests\modules\meetings\routes.calendar.test.ts
-- D:\Code\egg-meeting-manager\backend\src\modules\meetings\calendar.ts
-- D:\Code\egg-meeting-manager\backend\src\modules\meetings\routes.ts
-- D:\Code\egg-meeting-manager\backend\src\modules\meetings\service.ts
-- D:\Code\egg-meeting-manager\backend\src\lib\permissions.ts
+- backend/tests/modules/meetings/routes.calendar.test.ts
+- backend/src/modules/meetings/calendar.ts
+- backend/src/modules/meetings/routes.ts
+- backend/src/modules/meetings/service.ts
+- backend/src/lib/permissions.ts
 
 ---
 

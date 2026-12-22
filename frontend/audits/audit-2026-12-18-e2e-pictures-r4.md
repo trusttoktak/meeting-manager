@@ -14,7 +14,7 @@
 ### สิ่งที่รันจริง (ใน `check-pictures`)
 - **typecheck:** รัน `npx tsc -p <tsconfig> --noEmit --tsBuildInfoFile <scratch>` ครบ 3 project (app, node, e2e) ได้ exit 0 ทั้งหมด
   - ไม่ได้ใช้ `npm run typecheck` (`tsc -b`) เพราะ tsconfig วาง tsbuildinfo ไว้ใน `node_modules/.tmp` ซึ่งใน `check-pictures` เป็น symlink ไปที่ `node_modules` ของ repo จริง
-  - ถ้าเคยรัน `npm run typecheck` ในโฟลเดอร์นี้มาก่อน ควรลบ `D:\Code\egg-meeting-manager\frontend\node_modules\.tmp\*.tsbuildinfo` ก่อน typecheck ของจริง
+  - ถ้าเคยรัน `npm run typecheck` ในโฟลเดอร์นี้มาก่อน ควรลบ `frontend/node_modules/.tmp/*.tsbuildinfo` ก่อน typecheck ของจริง
 - **lint:** `npm run lint` ได้ exit 0
 - **test:** `npx vitest run --maxWorkers=2` ผ่าน 39 ไฟล์ 628 test ส่วน `tests/e2e` อย่างเดียวผ่าน 10 ไฟล์ 74 test
 - **`npx playwright test --list`:** config โหลดได้ และเห็น 17 test (ไม่มี `.env.e2e` ในโฟลเดอร์นี้)

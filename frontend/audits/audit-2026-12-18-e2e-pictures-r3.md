@@ -11,9 +11,9 @@
 
 **สรุป:** ไม่พบ 🔴 พบ 🟡 4 ข้อ
 
-**ไฟล์ที่ใช้ตัดสิน:** ทุกไฟล์ใน snapshot ยกเว้น `step.ts` ตรงกับ working tree ทุกไบต์ (ตรวจด้วย `diff`) จึงอ้าง path ใน repo ส่วน `step.ts` อ้างฉบับ snapshot ที่ `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\snap-timeout\e2e\support\step.ts`
+**ไฟล์ที่ใช้ตัดสิน:** ทุกไฟล์ใน snapshot ยกเว้น `step.ts` ตรงกับ working tree ทุกไบต์ (ตรวจด้วย `diff`) จึงอ้าง path ใน repo ส่วน `step.ts` อ้างฉบับ snapshot ที่ `<scratchpad>/snap-timeout/e2e/support/step.ts`
 
-**สิ่งที่รันจริง (ใน `D:\Code\egg-meeting-manager\frontend`):**
+**สิ่งที่รันจริง (ใน `frontend`):**
 - `npm run typecheck` ผ่าน (exit 0)
 - `npm run lint` ผ่าน (exit 0)
 - `npx vitest run --maxWorkers=2 tests/e2e` ผ่าน 84/84
@@ -24,7 +24,7 @@
 
 ### ไล่ spec ทีละข้อ
 
-**(1) SPEC 10 แถว E2E (`D:\Code\egg-meeting-manager\docs\SPEC.md:736`)**
+**(1) SPEC 10 แถว E2E (`docs/SPEC.md:736`)**
 - **ทุกขั้นเก็บภาพเป็นหลักฐาน: ตรง**
   - `step.ts:68-78` ถ่ายภาพใน `finally`
   - ขั้นที่หมดเวลาได้ภาพจาก `excel-reporter.ts:151` → `shots.ts:59-65`
@@ -66,7 +66,7 @@
   - `template.ts:70`
   - test ที่ `template.test.ts:84,100,110`
 - **d. ข้อความแถว Pictures ใน Summary และ README: ตรง**
-  - `template.ts:132` และ `D:\Code\egg-meeting-manager\frontend\README.md:83` ใช้ข้อความเดียวกัน ตรงกับโค้ด และไม่พูดถึงลิงก์หรือไฟล์ภาพแยก
+  - `template.ts:132` และ `frontend/README.md:83` ใช้ข้อความเดียวกัน ตรงกับโค้ด และไม่พูดถึงลิงก์หรือไฟล์ภาพแยก
   - test ที่ `template.test.ts:149-152`
 - **e. เก็บภาพเต็มขนาด และเขียน xlsx เองโดยไม่เพิ่ม library: ตรง** (หลักฐานเดียวกับข้อ 2)
 

@@ -121,14 +121,14 @@
 - ไม่ได้เปิดโฟลเดอร์ audits/ หรือ sessions/ หรือไฟล์ STATUS.md
 
 ไฟล์ที่เกี่ยวข้อง:
-- D:\Code\egg-meeting-manager\backend\src\modules\meetings\calendar.ts
-- D:\Code\egg-meeting-manager\backend\src\modules\meetings\service.ts
-- D:\Code\egg-meeting-manager\backend\src\modules\meetings\routes.ts
-- D:\Code\egg-meeting-manager\backend\tests\modules\meetings\routes.calendar.test.ts
-- D:\Code\egg-meeting-manager\backend\tests\modules\meetings\routes.change.test.ts
-- D:\Code\egg-meeting-manager\backend\tests\modules\meetings\routes.create.test.ts
-- C:\Users\User\AppData\Local\Temp\claude\s\370800911211\scratchpad\ics\tools\validate.mjs
-- C:\Users\User\AppData\Local\Temp\claude\s\370800911211\scratchpad\ics\tools\validate.py
+- backend/src/modules/meetings/calendar.ts
+- backend/src/modules/meetings/service.ts
+- backend/src/modules/meetings/routes.ts
+- backend/tests/modules/meetings/routes.calendar.test.ts
+- backend/tests/modules/meetings/routes.change.test.ts
+- backend/tests/modules/meetings/routes.create.test.ts
+- <scratchpad>/ics/tools/validate.mjs
+- <scratchpad>/ics/tools/validate.py
 
 ---
 

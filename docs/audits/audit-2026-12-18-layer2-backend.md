@@ -20,7 +20,7 @@
 ---
 
 ## (1) ตาราง spec ทีละข้อ
-(path ทั้งหมดนับจาก `D:\Code\egg-meeting-manager\backend\` ยกเว้นที่ระบุไว้)
+(path ทั้งหมดนับจาก `backend/` ยกเว้นที่ระบุไว้)
 
 | Spec | ผล | หลักฐาน |
 |---|---|---|
@@ -86,7 +86,7 @@
 | §12 CI ผ่านบน main / เว็บที่ deploy ใช้งานได้ / repo public | ตรวจไม่ได้ | – |
 | §12 README หลัก | ไม่ตรง (สถานะ repo) | `README.md` ที่ root ยังเป็น `??` (ดู 🔴) |
 
-## (2) SPEC เทียบโจทย์ (`D:\tmp\mm-lead\audit-l2\assignment.txt`)
+## (2) SPEC เทียบโจทย์ (`<temp>/audit-l2/assignment.txt`)
 
 | โจทย์ | SPEC | ผล |
 |---|---|---|

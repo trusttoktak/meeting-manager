@@ -161,7 +161,7 @@ diff ทำให้ระบบคงรายการที่ว่างไ
 
 ### สิ่งที่รันจริงและข้อสังเกต
 - `npm run typecheck` exit 0, `npm run lint` exit 0, `vitest run` 40 ไฟล์ 660 test ผ่าน
-- test ชั่วคราวอยู่นอก repo ทั้งหมด: `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\l2probe\tests\probe.test.tsx`, `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\l2probe\tests\probe-leave.test.tsx` และ config `C:\Users\User\AppData\Local\Temp\claude\s\828033113696\scratchpad\l2probe\vitest.probe.config.ts`
+- test ชั่วคราวอยู่นอก repo ทั้งหมด: `<scratchpad>/l2probe/tests/probe.test.tsx`, `<scratchpad>/l2probe/tests/probe-leave.test.tsx` และ config `<scratchpad>/l2probe/vitest.probe.config.ts`
   - ตอนรันใช้ junction `node_modules` ชี้ไป `frontend/node_modules` และลบ junction ออกแล้ว (`node_modules` ของ frontend ยังอยู่ครบ) ถ้าจะรันซ้ำต้องสร้าง junction ใหม่
   - ไม่ได้แก้ไฟล์ใดใน repo
 - ระหว่างตรวจ `frontend/README.md` ถูกแก้โดยคนอื่น ไฟล์นี้ไม่อยู่ใน diff และไม่ได้ตรวจ

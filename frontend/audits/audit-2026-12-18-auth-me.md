@@ -8,7 +8,7 @@
 
 ## ผลตรวจ: ไม่พบ 🔴 มี 🟡 1 ข้อ
 
-**รันจริง** (ใน `D:\Code\egg-meeting-manager\frontend`)
+**รันจริง** (ใน `frontend`)
 - `npm run typecheck` ผ่าน (exit 0)
 - `npm run lint` ผ่าน (exit 0)
 - `npm test` ผ่าน: 34 ไฟล์, 574 test
