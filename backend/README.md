@@ -138,6 +138,6 @@ backend/
 - **Overlaps are blocked in the database.** R3 and R8 use the exclusion constraints `meetings_no_overlap` and `interviewers_no_overlap`, written by hand in the first migration, so two bookings at the same moment cannot both succeed. Prisma does not know about them. When you add a migration, use `npm run db:migrate -- --create-only` and read the SQL before applying it.
 - **Prisma is pinned to 7.10.1.** `prisma`, `@prisma/client` and `@prisma/adapter-pg` must stay on the same exact version. Do not install `@latest`: for `prisma` it is 8.0.0-rc. Prisma 7 no longer reads `.env` by itself, so `prisma.config.ts` loads it.
 - **TypeScript is pinned to 6.0** because `typescript-eslint` does not support TypeScript 7 yet.
-- **`npm audit` reports 3 high findings.** All come from `effect`, which the Prisma CLI uses to read `prisma.config.ts`. Request data never reaches it. The only fix npm offers is going back to Prisma 6.
+- **`npm audit` reports 4 high findings, all through the Prisma CLI.** Three come from `effect`, which it uses to read `prisma.config.ts`, and request data never reaches it. One comes from `mysql2`, which it carries for MySQL, and this app uses PostgreSQL only. The only fix npm offers is going back to Prisma 6.
 - **Node 24.15.0 on Windows** crashed at random during the tests (exit code `3221226505`). 24.24.0 runs them reliably.
 - All times are stored as `timestamptz` in UTC.

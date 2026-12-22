@@ -78,7 +78,7 @@ Playwright runs the three paths of SPEC section 10, and every page at 360, 768 a
    ```
 
 3. Without `E2E_CHANNEL`, install the browser once: `npx playwright install chromium`.
-4. Run `npm run test:e2e`. It takes 3 to 4 minutes, as one path waits for its meeting to start. Just before midnight it can take up to 8 minutes longer, as the meeting must start and end on one day.
+4. Run `npm run test:e2e`. It takes about 5 minutes, as one path waits for its meeting to start. Just before midnight it can take up to 8 minutes longer, as the meeting must start and end on one day.
 
 - **The report** is `test-results/e2e/e2e-report-<date>-<time>.xlsx`, with the sheets Summary, Paths, Steps, Layout and Not tested. Each step and each layout check shows its picture beside its row, so the file alone is enough. Each picture is taken once its page has finished loading: a step or size whose page was still loading after 15 s failed. A step that failed shows the page as it failed, also when its test ran out of time. A row says None where there is no picture: a size that did not run, or a step or size whose picture could not be taken. The file keeps each picture at full size: drag a corner of one to make it larger. Only the last run is kept.
 - **Only a full run passes.** A run with a file name, `-g` or `test.only` is reported as "Not a full run".

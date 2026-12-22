@@ -222,7 +222,7 @@ The assignment describes one person managing meetings. A real HR team has severa
 1. On the login page, select **Sign up**.
 2. Enter your name, email, a password and the password again. The rules under the password field tick off as you type: 8 to 16 characters, with an uppercase letter, a lowercase letter, a number and one of `! @ # $ % ^ & * _ - . ?`. Very common passwords such as `Password1!` are refused.
 3. Select **Sign Up**. The page shows "Waiting for approval". You cannot log in yet.
-4. A recruiter sees the number of people waiting on **Team** in the top bar, such as **Team (2)** with the demo data, where Nok is already waiting. They open it, pick a role and select **Approve**, or select **Reject**.
+4. A recruiter sees the number of people waiting on **Team** in the top bar, such as **Team (1)** with the demo data, where Nok is already waiting. They open it, pick a role and select **Approve**, or select **Reject**.
 5. Now you can log in.
 
 ### Team page

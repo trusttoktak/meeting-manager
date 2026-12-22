@@ -104,7 +104,7 @@ The brief left these open, so each was decided with a reason. The full list, in 
 - The limit of tries per IP holds for requests through the site. On Render the backend also has an address of its own, and a caller who uses it directly could fake their IP to get around the limit.
 - Two interviewers with the same name are told apart by email in the list and on the Remove button, but the chosen ones show only the name, and the busy message from the API names them only by name.
 - On the free plan the backend sleeps when idle (see the live demo note above).
-- `npm audit` reports 3 high findings in the backend. All come from `effect`, which only the Prisma CLI uses to read its config, and request data never reaches it. The only fix offered is going back to Prisma 6.
+- `npm audit` reports 4 high findings in the backend, all through the Prisma CLI. Three come from `effect`, which it uses to read its config, and request data never reaches it. One comes from `mysql2`, which it carries for MySQL, and this app uses PostgreSQL only. The only fix offered is going back to Prisma 6.
 
 ## What's next
 
