@@ -114,3 +114,41 @@ jobs:
       - name: Show container logs
         if: failure()
         run: docker compose logs --no-color
+
+  # Render's "After CI Checks Pass" stopped starting deploys, so CI starts them itself once everything has passed
+  deploy:
+    needs: [stack]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Deploy the tested commit to Render
+        env:
+          BACKEND_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_BACKEND }}
+          FRONTEND_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_FRONTEND }}
+        run: |
+          if [ -z "$BACKEND_HOOK" ] || [ -z "$FRONTEND_HOOK" ]; then
+            echo "::error::Set the repository secrets RENDER_DEPLOY_HOOK_BACKEND and RENDER_DEPLOY_HOOK_FRONTEND"
+            exit 1
+          fi
+          # Both are checked before either is called, so a mistyped one cannot leave the services on different commits
+          for hook in "$BACKEND_HOOK" "$FRONTEND_HOOK"; do
+            case "$hook" in
+              https://api.render.com/deploy/srv-*\?key=*) ;;
+              *) echo "::error::A deploy hook secret does not look like https://api.render.com/deploy/srv-...?key=..."; exit 1 ;;
+            esac
+          done
+          # A re-run of an older commit must not take the site back from a newer one
+          head=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          if [ -z "$head" ]; then
+            echo "::error::Could not read the head of main"
+            exit 1
+          fi
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::notice::main is now at $head, so $GITHUB_SHA is not deployed"
+            exit 0
+          fi
+          # ref makes Render deploy this commit, not whatever is newest on main by then
+          for hook in "$BACKEND_HOOK" "$FRONTEND_HOOK"; do
+            curl --fail --silent --show-error --output /dev/null --retry 3 --request POST "$hook&ref=$GITHUB_SHA"
+          done

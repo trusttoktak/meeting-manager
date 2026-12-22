@@ -742,7 +742,7 @@ Frontend container ใช้ `API_UPSTREAM` เพื่อระบุที่
 
 **CI (ทุก PR):** lint → typecheck → test → build Docker image → E2E
 
-**CD (เมื่อ merge เข้า `main`):** deploy บน Render เมื่อ CI ผ่านครบเท่านั้น โดยตั้ง Auto-Deploy ของทั้งสองบริการบน Render เป็น "After CI Checks Pass" ซึ่งรอให้ GitHub checks ของ commit นั้นบน `main` ผ่านก่อน
+**CD (เมื่อ merge เข้า `main`):** deploy บน Render เมื่อ CI ผ่านครบเท่านั้น โดย job สุดท้ายของ CI (`deploy`) เรียก Deploy Hook ของทั้งสองบริการพร้อม commit ที่ CI ทดสอบแล้ว (`ref`) URL ของ hook เก็บเป็น GitHub secret และปิด Auto-Deploy บน Render ไว้ เนื่องจากการตั้งเป็น "After CI Checks Pass" ไม่เริ่ม deploy หลัง CI ผ่าน
 
 ### Deploy online
 
@@ -756,7 +756,7 @@ Frontend container ใช้ `API_UPSTREAM` เพื่อระบุที่
 - ผลการทดสอบด้วยแอปเปล่า (16 ธ.ค. 2026): rewrite ส่งต่อ GET, POST, PUT, PATCH, DELETE, body, status และ cookie ครบถ้วน และ `/api` ไม่ถูก cache บน Render ต้องกำหนด `TRUST_PROXY=5` เนื่องจาก request ที่มาทาง Static Site ผ่าน proxy ห้าชั้น
 - Backend แผนฟรีหยุดทำงานเมื่อไม่มีการใช้งาน 15 นาที และใช้เวลาเริ่มใหม่ประมาณ 1 นาที จากการทดสอบ Render พัก request ไว้จนกว่า backend พร้อม แล้วจึงตอบ 200 (13 วินาทีกับแอปเปล่า) หากรอเกิน 5 วินาที หรือได้รับ 502/503/504 ที่ไม่ใช่ error ตาม contract หน้าเว็บต้องแสดง "Waking up the server, this can take about a minute" และลองใหม่โดยอัตโนมัติเฉพาะ GET เพื่อป้องกันการบันทึกซ้ำ กรณี GET รอเกิน 5 วินาทีแล้วการเชื่อมต่อหลุดโดยไม่มี status ให้ลองใหม่เช่นกัน แต่หากหลุดก่อนนั้น ให้แสดงหน้า error พร้อมปุ่มลองใหม่ ข้อความนี้แสดงเฉพาะระหว่างที่ยังรอคำตอบหรือกำลังลองใหม่ เมื่อเลิกลองแล้วหรือการบันทึกล้มเหลวด้วยสาเหตุเหล่านี้ ให้แสดง "We couldn't reach the server. Please try again." แทน เพื่อให้ผู้ใช้ทราบว่าต้องกดใหม่เอง ยกเว้นส่วนย่อยของหน้า ได้แก่ ช่อง Interviewers, ช่อง Candidate Name และ Activity ซึ่งพื้นที่จำกัด ให้แสดงเพียงสิ่งที่โหลดไม่สำเร็จ เช่น "Couldn't load interviewers" พร้อมปุ่ม "Try again" และระบุเรื่องการรอ server ไว้ใน README
 - Neon แผนฟรีหยุดทำงานเมื่อไม่มีการใช้งาน 5 นาที และเริ่มใหม่ภายในไม่กี่ร้อยมิลลิวินาที backend ที่เพิ่งเริ่มทำงานจึงมักพบฐานข้อมูลที่ยังไม่พร้อม ต้องรอให้เชื่อมต่อฐานข้อมูลได้ก่อนจึงรัน migration
-- Migration และข้อมูลตัวอย่างรันเมื่อ backend เริ่มทำงาน หาก migration ผิดพลาดต้องหยุดทันทีโดยไม่ลองซ้ำ ส่วน secret กำหนดในหน้าเว็บของ Render เท่านั้น
+- Migration และข้อมูลตัวอย่างรันเมื่อ backend เริ่มทำงาน หาก migration ผิดพลาดต้องหยุดทันทีโดยไม่ลองซ้ำ ส่วน secret ของแอปกำหนดในหน้าเว็บของ Render เท่านั้น และ URL ของ Deploy Hook เก็บเป็น GitHub secret ของ repo (`RENDER_DEPLOY_HOOK_BACKEND`, `RENDER_DEPLOY_HOOK_FRONTEND`)
 
 ## 11. การแบ่งงาน
 
