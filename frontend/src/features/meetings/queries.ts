@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { App } from 'antd';
 import { request, requestFile } from '../../api/client';
-import { ApiError, lastErrorMessage } from '../../api/errors';
+import { ApiError, errorMessage } from '../../api/errors';
 import { retryWhileWaking } from '../../api/queryClient';
 import type { FeedbackInput } from '../../api/types';
 import { saveFile } from '../../lib/saveFile';
@@ -108,8 +108,7 @@ export function useCalendarFile(id: string) {
     onError: (error) => {
       // An expired session goes to Login instead, like everywhere else.
       if (error instanceof ApiError && error.code === 'UNAUTHENTICATED') return;
-      // It has stopped trying, so not "Waking up the server" any more
-      void message.error(lastErrorMessage(error));
+      void message.error(errorMessage(error));
       // Someone else may have cancelled or deleted the meeting.
       if (error instanceof ApiError) void reload(client);
     },

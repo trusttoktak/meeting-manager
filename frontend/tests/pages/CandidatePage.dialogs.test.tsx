@@ -141,6 +141,15 @@ describe('cancelling and deleting a meeting (SPEC 4.4, 4.5)', () => {
     await waitFor(() => expect(tab('Meeting Info')).toHaveFocus());
   });
 
+  it('asks to try again when a sleeping server refuses it, as it is not sent again by itself (SPEC 10)', async () => {
+    await openCandidate();
+    const ask = await askCancel();
+    server.use(http.post('/api/meetings/:id/cancel', () => new HttpResponse(null, { status: 503 })));
+    await userEvent.click(ask.getByRole('button', { name: 'Cancel Meeting' }));
+    expect(await ask.findByRole('alert')).toHaveTextContent("We couldn't reach the server. Please try again.");
+    expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
+  });
+
   it('closes with Esc', async () => {
     await openCandidate();
     await askDelete(NEXT);
@@ -459,5 +468,14 @@ describe('the outcome of a candidate (SPEC 4.4)', () => {
     await choose('Passed');
     expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
     expect(await screen.findByText(WAKING)).toBeInTheDocument();
+  });
+
+  it('asks to try again when a sleeping server refuses it, as it is not sent again by itself (SPEC 10)', async () => {
+    endAll('Alice');
+    await openCandidate();
+    server.use(http.put('/api/candidates/:id/outcome', () => new HttpResponse(null, { status: 503 })));
+    await choose('Passed');
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't reach the server. Please try again.");
+    expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ids, signInAs } from '../../src/mocks/db';
@@ -6,6 +6,7 @@ import { renderApp, setupMockApi } from '../render-app';
 import { stubDevice } from '../system-theme';
 
 const WAKING = 'Waking up the server, this can take about a minute';
+const UNREACHABLE = "We couldn't reach the server. Please try again.";
 const server = setupMockApi();
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-16T03:00:00Z') });
@@ -107,7 +108,8 @@ describe('a server that is waking up (SPEC 10)', () => {
     await pass(60_000);
     await pass(1_000);
     expect(calls).toBe(1);
-    expect(screen.getByRole('alert')).toHaveTextContent(WAKING);
+    expect(screen.getByRole('alert')).toHaveTextContent(UNREACHABLE);
+    expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
     // The next try starts counting from zero.
     server.use(http.post('/api/auth/login', () => new Promise<never>(() => {})));
     fireEvent.click(screen.getByRole('button', { name: /Login$/ }));
@@ -129,6 +131,7 @@ describe('a server that is waking up (SPEC 10)', () => {
     renderApp();
     for (let wait = 0; wait < 40; wait += 1) await pass(5_000);
     expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(UNREACHABLE);
     awake = true;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await pass(100);
@@ -150,7 +153,7 @@ describe('a server that is waking up (SPEC 10)', () => {
     expect(screen.queryByText(/Check your connection/)).not.toBeInTheDocument();
   });
 
-  it('never repeats a login by itself, but explains the wait', async () => {
+  it('never repeats a login by itself, and asks the user to', async () => {
     let calls = 0;
     server.use(http.post('/api/auth/login', () => { calls += 1; return badGateway(); }));
     renderApp('/login');
@@ -160,7 +163,10 @@ describe('a server that is waking up (SPEC 10)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Login' }));
     await pass(60_000);
     expect(calls).toBe(1);
-    expect(screen.getByRole('alert')).toHaveTextContent(WAKING);
+    expect(screen.getByRole('alert')).toHaveTextContent(UNREACHABLE);
+    // The icon of an error, as it is for any other server that cannot be reached
+    expect(within(screen.getByRole('alert')).getByRole('img', { name: 'close-circle' })).toBeInTheDocument();
+    expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Login' })).toBeEnabled();
   });
 
@@ -194,7 +200,8 @@ describe('a server that is waking up (SPEC 10)', () => {
       await pass(60_000);
       expect(calls).toBe(1);
       expect(screen.getByText('You are still logged in')).toBeVisible();
-      expect(screen.getByText(WAKING)).toBeVisible();
+      expect(screen.getByText(UNREACHABLE)).toBeVisible();
+      expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Logout' })).toBeEnabled();
     });
 

@@ -285,6 +285,19 @@ describe('signing up (SPEC 3, 4.6)', () => {
     expect(await screen.findByText(WAKING_MESSAGE)).toBeInTheDocument();
   });
 
+  it('asks to try again when a sleeping server refuses it, as it is not sent again by itself (SPEC 10)', async () => {
+    server.use(http.post('/api/auth/register', () => new HttpResponse(null, { status: 503 })));
+    await open();
+    await fill();
+    await userEvent.click(signUpButton());
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("We couldn't reach the server. Please try again.");
+    // The icon of an error, as it is for any other server that cannot be reached
+    expect(within(alert).getByRole('img', { name: 'close-circle' })).toBeInTheDocument();
+    expect(screen.queryByText(WAKING_MESSAGE)).not.toBeInTheDocument();
+    expect(field('Email')).toHaveValue('nina@example.com');
+  });
+
   it('asks before leaving with something typed, but not after signing up', async () => {
     const { currentPath } = await open();
     await userEvent.type(field('Name'), 'Nina');

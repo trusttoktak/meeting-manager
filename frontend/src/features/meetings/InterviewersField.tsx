@@ -23,7 +23,10 @@ export function InterviewersField({ period, meeting }: InterviewersFieldProps) {
   const isMobile = useIsMobile();
   const everyone = useInterviewers();
   const availability = useAvailability(period, meeting?.id);
-  const waking = useWaking(everyone.isFetching || availability.isFetching, everyone.failureReason ?? availability.failureReason);
+  // Each with its own reason: one may have failed for good while the other is asked.
+  const isEveryoneWaking = useWaking(everyone.isFetching, everyone.failureReason);
+  const isAvailabilityWaking = useWaking(availability.isFetching, availability.failureReason);
+  const waking = isEveryoneWaking || isAvailabilityWaking;
   // Who is busy at the new time is not known yet, and a busy one cannot be chosen (SPEC 4.3).
   const isChecking = period !== null && availability.isPending;
 

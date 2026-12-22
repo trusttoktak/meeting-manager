@@ -418,6 +418,19 @@ describe('loading the dashboard (SPEC 4, every page)', () => {
     expect(headings()).toHaveLength(10);
   });
 
+  it('says that the server cannot be reached once it has stopped asking (SPEC 10)', async () => {
+    const { queryClient } = openAs('recruiter');
+    await firstCard('Hiro – Backend Engineer');
+    server.use(http.get('/api/meetings', () => new HttpResponse(null, { status: 503 })));
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-16T03:00:00Z') });
+    act(() => void queryClient.invalidateQueries({ queryKey: ['meetings'] }));
+    for (let second = 0; second < 120 && !screen.queryByRole('alert'); second += 1) await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load meetings");
+    expect(screen.getByRole('alert')).toHaveTextContent("We couldn't reach the server. Please try again.");
+    expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
+    expect(headings()).toHaveLength(10);
+  });
+
   it('explains an error of the API in words of its own', async () => {
     server.use(http.get('/api/meetings', serverError));
     openAs('recruiter');

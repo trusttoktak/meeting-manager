@@ -1,6 +1,6 @@
 import { CloseCircleFilled } from '@ant-design/icons';
 import { Button, Card, Skeleton, Typography } from 'antd';
-import { ApiError, errorMessage, WAKING_MESSAGE } from '../api/errors';
+import { ApiError, errorMessage, isWakingError, WAKING_MESSAGE } from '../api/errors';
 import { StateCard } from './StateCard';
 import { useWaking } from './useWaking';
 
@@ -41,7 +41,7 @@ export function PageStatus({ query, title = "Couldn't load the page", level }: P
       icon={<CloseCircleFilled />}
       danger
       title={title}
-      description={failureReason instanceof ApiError ? errorMessage(failureReason) : 'Check your connection and try again.'}
+      description={failureReason instanceof ApiError || isWakingError(failureReason) ? errorMessage(failureReason) : 'Check your connection and try again.'}
       action={<Button onClick={() => void refetch()}>Try again</Button>}
     />
   );

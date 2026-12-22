@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Card, Flex, Form, Input, theme, Typography } from 'antd';
 import { Link, Navigate } from 'react-router';
-import { ApiError, errorMessage, isWakingError, WAKING_MESSAGE } from '../api/errors';
+import { ApiError, errorMessage, WAKING_MESSAGE } from '../api/errors';
 import type { LoginInput } from '../api/types';
 import { Logo } from '../components/Logo';
 import { PageContainer } from '../components/PageContainer';
@@ -58,7 +58,7 @@ export function LoginPage() {
         </Flex>
 
         {login.error ? (
-          <Alert role="alert" showIcon type={accountProblem || isWakingError(login.error) ? 'warning' : 'error'} title={errorMessage(login.error)} style={{ marginBottom: token.margin }} />
+          <Alert role="alert" showIcon type={accountProblem ? 'warning' : 'error'} title={errorMessage(login.error)} style={{ marginBottom: token.margin }} />
         ) : (
           // Not again while a new try is being sent
           session.data.expired && !login.hasTried && <Alert role="alert" showIcon type="warning" title="Your session has expired" style={{ marginBottom: token.margin }} />

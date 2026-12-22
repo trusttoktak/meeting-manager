@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Card, Flex, Form, Input, theme, Typography } from 'antd';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router';
-import { ApiError, errorMessage, isWakingError, WAKING_MESSAGE } from '../api/errors';
+import { ApiError, errorMessage, WAKING_MESSAGE } from '../api/errors';
 import { LeaveGuard } from '../components/LeaveGuard';
 import { LinkButton } from '../components/LinkButton';
 import { PageContainer } from '../components/PageContainer';
@@ -98,7 +98,7 @@ function SignUpForm({ onDone }: { onDone: () => void }) {
       </Typography.Title>
 
       {register.error && !fieldProblem && (
-        <Alert role="alert" showIcon type={isWakingError(register.error) ? 'warning' : 'error'} title={errorMessage(register.error)} style={{ marginBottom: token.margin }} />
+        <Alert role="alert" showIcon type="error" title={errorMessage(register.error)} style={{ marginBottom: token.margin }} />
       )}
 
       <Form

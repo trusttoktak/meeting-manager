@@ -981,6 +981,56 @@ describe('a server that is waking up (SPEC 10)', () => {
     expect(await screen.findByText(waking)).toBeInTheDocument();
   });
 
+  it('is not mentioned any more once the booking has failed, which is not sent again by itself', async () => {
+    await open();
+    await fillNewCandidate();
+    await fillMeeting();
+    const bodies = recordBookings();
+    server.use(http.post('/api/meetings', () => new HttpResponse(null, { status: 503 })));
+    await userEvent.click(submitButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't reach the server. Please try again.");
+    expect(screen.queryByText(waking)).not.toBeInTheDocument();
+    expect(bodies).toHaveLength(1);
+    expect(field('Candidate Email')).toHaveValue('nina@example.com');
+  });
+
+  it('is not mentioned for interviewers that it has stopped asking for, while who is free is asked', async () => {
+    const isAboutTimes = (request: Request) => new URL(request.url).searchParams.has('startAt');
+    let refuse = () => {};
+    const gate = new Promise<void>((resolve) => { refuse = resolve; });
+    server.use(http.get('/api/interviewers', async ({ request }) => {
+      if (isAboutTimes(request)) return wait();
+      await gate;
+      return new HttpResponse(null, { status: 503 });
+    }));
+    await open();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-16T03:00:00Z') });
+    refuse();
+    for (let second = 0; second < 120 && !screen.queryByText("Couldn't load interviewers"); second += 1) {
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+    }
+    expect(screen.getByText("Couldn't load interviewers")).toBeInTheDocument();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T03:00:00Z') });
+    const asked: string[] = [];
+    server.events.on('request:start', ({ request }) => void (isAboutTimes(request) && asked.push(request.url)));
+    await setWhen({ Date: 'Dec 20, 2026', Start: '10:00 AM', End: '11:00 AM' });
+    await waitFor(() => expect(asked).toHaveLength(1));
+    expect(screen.queryByText(waking)).not.toBeInTheDocument();
+    expect(screen.getByText("Couldn't load interviewers")).toBeInTheDocument();
+  });
+
+  it('is mentioned when who is free has to wait for it, although the interviewers failed for another reason', async () => {
+    server.use(http.get('/api/interviewers', ({ request }) =>
+      new URL(request.url).searchParams.has('startAt')
+        ? new HttpResponse(null, { status: 503 })
+        : HttpResponse.json({ error: { code: 'INTERNAL_ERROR', message: 'x' } }, { status: 500 })));
+    await open();
+    await screen.findByText("Couldn't load interviewers");
+    await setWhen({ Date: 'Dec 20, 2026', Start: '10:00 AM', End: '11:00 AM' });
+    // Right away, not after 5 seconds
+    expect(await screen.findByText(waking, undefined, { timeout: 3_000 })).toBeInTheDocument();
+  });
+
   it('is mentioned while one picked as closed loads again, which is tried again by itself', async () => {
     await open();
     await userEvent.type(choice('Candidate Name'), 'Ivy');

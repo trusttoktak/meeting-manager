@@ -1,5 +1,6 @@
 import type { ErrorBody, ErrorCode } from './types';
 
+/** While an answer is waited for, or asked for again. Never for something that has failed (SPEC 10). */
 export const WAKING_MESSAGE = 'Waking up the server, this can take about a minute';
 
 /** What the user reads for each code. Field errors come from `details` instead. */
@@ -75,12 +76,12 @@ export function isErrorResponse(value: unknown): value is { error: ErrorBody } {
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.code === 'NOT_FOUND';
 
-/** After the last try, a server that did not wake up is one that cannot be reached. */
-export const lastErrorMessage = (error: unknown) => (isWakingError(error) ? messages.SERVICE_UNAVAILABLE : errorMessage(error));
-
+/**
+ * Why something failed, once nothing is waited for any more. So also for a server that did not wake up: the user has to
+ * try again, and WAKING_MESSAGE is only for the wait itself (SPEC 10).
+ */
 export function errorMessage(error: unknown) {
   if (error instanceof ApiError) return messages[error.code];
-  if (isWakingError(error)) return WAKING_MESSAGE;
   if (error instanceof UnreachableError) return messages.SERVICE_UNAVAILABLE;
   return messages.INTERNAL_ERROR;
 }

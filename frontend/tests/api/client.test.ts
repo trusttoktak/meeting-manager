@@ -95,8 +95,13 @@ describe('errorMessage', () => {
     expect(errorMessage(new UnreachableError())).toBe("We couldn't reach the server. Please try again.");
   });
 
-  it.each([502, 503, 504])('explains a %i from a server that is waking up (SPEC 10)', (status) => {
-    expect(errorMessage(new UnreachableError(status))).toBe('Waking up the server, this can take about a minute');
+  it.each([
+    ['a 502', new UnreachableError(502)],
+    ['a 503', new UnreachableError(503)],
+    ['a 504', new UnreachableError(504)],
+    ['a connection that drops after a long wait', new UnreachableError(undefined, true)],
+  ])('asks to try again after %s, as nothing waits for the server any more (SPEC 10)', (_, error) => {
+    expect(errorMessage(error)).toBe("We couldn't reach the server. Please try again.");
   });
 });
 

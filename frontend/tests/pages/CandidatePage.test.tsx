@@ -251,6 +251,18 @@ describe('a server that is waking up (SPEC 10)', () => {
     expect(await screen.findByText('Waking up the server, this can take about a minute')).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load the candidate")).not.toBeInTheDocument();
   });
+
+  it('is not mentioned any more once it has stopped asking', async () => {
+    const { queryClient } = await openCandidate();
+    server.use(http.get('/api/candidates/:id', () => new HttpResponse(null, { status: 503 })));
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-16T03:00:00Z') });
+    act(() => void queryClient.invalidateQueries({ queryKey: ['candidates', 'detail'] }));
+    for (let second = 0; second < 120 && !screen.queryByRole('alert'); second += 1) await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the candidate");
+    expect(screen.getByRole('alert')).toHaveTextContent("We couldn't reach the server. Please try again.");
+    expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Alice', level: 1 })).toBeInTheDocument();
+  });
 });
 
 describe('who may do what (SPEC 4.4)', () => {
@@ -677,6 +689,16 @@ describe('interview notes (SPEC 4.4)', () => {
     expect(await screen.findByText('Notes deleted')).toBeInTheDocument();
     await waitFor(() => expect(notes().queryByText(/Last saved/)).not.toBeInTheDocument());
     expect(db.notes.some((note) => note.authorId === ids.recruiter)).toBe(false);
+  });
+
+  it('asks to try again when a sleeping server refuses it, as it is not sent again by itself (SPEC 10)', async () => {
+    await openCandidate();
+    server.use(http.put('/api/candidates/:id/notes', () => new HttpResponse(null, { status: 503 })));
+    await userEvent.type(mine(), ' Likes tests.');
+    await userEvent.click(save());
+    expect(await notes().findByRole('alert')).toHaveTextContent("We couldn't reach the server. Please try again.");
+    expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
+    expect(mine()).toHaveValue('Available to start in February. Likes tests.');
   });
 
   it('keeps the text when it cannot be saved', async () => {
