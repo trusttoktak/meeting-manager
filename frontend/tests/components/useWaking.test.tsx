@@ -219,6 +219,29 @@ describe('a server that is waking up (SPEC 10)', () => {
       for (let wait = 0; wait < 3; wait += 1) await pass(5_000);
       expect(screen.getByRole('button', { name: 'Login' })).toBeInTheDocument();
     });
+
+    it('explains a 502 at once, while it finds out whether that logged the user out', async () => {
+      await pressLogout(() => {
+        server.use(
+          http.post('/api/auth/logout', badGateway),
+          http.get('/api/auth/me', () => new Promise<never>(() => {})),
+        );
+      });
+      await pass(1_000);
+      expect(screen.getByText(WAKING)).toBeVisible();
+    });
+
+    it('explains a 502 at once when it is the answer to whether the user was logged out', async () => {
+      await pressLogout(() => {
+        server.use(
+          // Not a sign of a server that wakes up by itself
+          http.post('/api/auth/logout', () => HttpResponse.error()),
+          http.get('/api/auth/me', badGateway),
+        );
+      });
+      await pass(1_000);
+      expect(screen.getByText(WAKING)).toBeVisible();
+    });
   });
 
   it('explains a login that takes more than 5 seconds', async () => {

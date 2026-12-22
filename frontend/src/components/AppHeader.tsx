@@ -23,7 +23,7 @@ export function AppHeader() {
   const isMobile = useIsMobile();
   const isTablet = useIsTablet();
   const logout = useLogout();
-  const waking = useWaking(logout.isPending);
+  const waking = useWaking(logout.isPending, logout.failureReason);
   const [menuOpen, setMenuOpen] = useState(false);
   const height = isMobile ? 60 : 64;
   const { pathname } = useLocation();

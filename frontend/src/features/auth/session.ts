@@ -1,4 +1,5 @@
 import { useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { request } from '../../api/client';
 import { ApiError } from '../../api/errors';
 import type { LoginInput, RegisterInput, Session } from '../../api/types';
@@ -112,14 +113,20 @@ export function useRegister() {
 
 export function useLogout() {
   const client = useQueryClient();
-  return useMutation({
+  // What has gone wrong so far, as the logout goes on to ask for the session (SPEC 10: a 502 is told at once)
+  const [failure, setFailure] = useState<Error | null>(null);
+  const note = (error: unknown) => {
+    if (error instanceof Error) setFailure(error);
+    throw error;
+  };
+  const logout = useMutation({
     mutationFn: async () => {
       try {
-        await request('post', '/auth/logout');
+        await request('post', '/auth/logout').catch(note);
       } catch (error) {
         // The answer may have got lost after the server had logged the user out.
         const session = await client
-          .fetchQuery({ queryKey: [...sessionKey, 'after-logout'], queryFn: () => fetchSession(), gcTime: 0 })
+          .fetchQuery({ queryKey: [...sessionKey, 'after-logout'], queryFn: () => fetchSession().catch(note), gcTime: 0 })
           .catch((cause: unknown) => {
             throw new UnconfirmedLogoutError(cause);
           });
@@ -127,5 +134,8 @@ export function useLogout() {
       }
     },
     onSuccess: () => changeSession(client, { session: null }),
+    // Before the next try, which must not start with what went wrong in this one
+    onSettled: () => setFailure(null),
   });
+  return { ...logout, failureReason: logout.isPending ? failure : logout.failureReason };
 }
