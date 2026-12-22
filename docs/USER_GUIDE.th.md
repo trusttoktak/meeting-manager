@@ -27,7 +27,7 @@ Candidate Meeting Scheduler เป็นระบบสำหรับทีม 
 
 ## <a id="getting-started"></a>เริ่มต้นใช้งาน
 
-**เปิดแอป** ที่ https://meeting-manager-ve73.onrender.com หรือรันในเครื่องตัวเองด้วย `docker compose up --build` แล้วเปิด http://localhost:8080 (ดูวิธีใน [README](../README.md#run-it-locally)) เว็บ demo จะหยุดทำงานเมื่อไม่มีผู้ใช้ 15 นาที การเปิดหน้าแรกจึงอาจใช้เวลาประมาณ 1 นาที ระหว่างนั้นหน้าเว็บจะแสดง "Waking up the server, this can take about a minute" และลองเชื่อมต่อใหม่เองประมาณหนึ่งนาทีครึ่ง ถ้า server ยังไม่พร้อม หน้าเว็บจะแสดง "Couldn't load the page" ให้กด **Try again**
+**เปิดแอป** ที่ https://meeting-manager-ve73.onrender.com หรือรันในเครื่องตัวเองด้วย `docker compose up --build` แล้วเปิด http://localhost:8080 (ดูวิธีใน [README](../README.md#run-it-locally)) เว็บ demo จะหยุดทำงานเมื่อไม่มีผู้ใช้ 15 นาที การเปิดหน้าแรกจึงอาจใช้เวลาประมาณ 1 นาที ระหว่างรอหน้าเว็บจะแสดง "Waking up the server, this can take about a minute" และลองเชื่อมต่อใหม่เองประมาณหนึ่งนาทีครึ่ง ถ้า server ยังไม่พร้อม หน้าเว็บจะแสดง "Couldn't load the page" และ "We couldn't reach the server. Please try again." ให้กด **Try again** การบันทึกจะไม่ลองใหม่เอง เพื่อไม่ให้บันทึกซ้ำ ถ้ากดบันทึกระหว่างที่ server หยุดทำงาน อาจได้ข้อความเดียวกันนี้ ให้กดบันทึกอีกครั้ง ส่วนย่อยของหน้า ได้แก่ช่อง **Interviewers**, ช่อง **Candidate Name** และรายการ **Activity** จะบอกเพียงสิ่งที่โหลดไม่สำเร็จ เช่น "Couldn't load interviewers" พร้อมปุ่ม **Try again** ของส่วนนั้น
 
 **Login** ด้วยบัญชี demo ทุกบัญชีใช้รหัสผ่าน `Interview#2026` ซึ่งเปิดเผยโดยตั้งใจ และข้อมูลทั้งหมดเป็นข้อมูลสมมติ
 
@@ -330,7 +330,7 @@ server ตรวจทุก request ตามตารางนี้ และ
 - **ข้อมูลที่ยังไม่บันทึก** ถ้าออกจากฟอร์มโดยยังไม่บันทึก ระบบจะถาม "Leave without saving?"
 - **Timezone** หน้าที่แสดงเวลาจะบอกว่าใช้ timezone ใด เช่น "Times shown in Asia/Bangkok (GMT+7)" ระบบเก็บเวลาเป็น UTC คนที่อยู่ต่าง timezone จึงเห็นเวลานัดเดียวกันได้ถูกต้อง
 - **ข้อความแจ้งหลังทำรายการ** เช่น "Meeting booked", "Changes saved" และ "Meeting cancelled"
-- **server กำลังตื่น** บนแผนฟรี server จะหยุดทำงานเมื่อไม่มีผู้ใช้ แอปจะแจ้งและลองเชื่อมต่อใหม่เอง แทนที่จะแสดง error
+- **server กำลังตื่น** บนแผนฟรี server จะหยุดทำงานเมื่อไม่มีผู้ใช้ แอปจะแจ้งและลองเชื่อมต่อใหม่เองประมาณหนึ่งนาทีครึ่ง ก่อนให้กด **Try again**
 - **ไม่พบหน้า** URL ของนัดที่ถูกลบแล้ว หรือ URL อื่นที่ไม่มีอยู่ จะแสดง "Page not found" พร้อมปุ่ม **Back to Dashboard**
 
 ---

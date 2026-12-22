@@ -27,7 +27,7 @@ Every section is labelled **Assignment** or **Added**. Screens are from the app 
 
 ## Getting started
 
-**Open the app** at https://meeting-manager-ve73.onrender.com, or run it on your own machine with `docker compose up --build` and open http://localhost:8080 (see the [README](../README.md#run-it-locally)). The online demo sleeps after 15 minutes without use, so the first page can take about a minute. The page says "Waking up the server, this can take about a minute" and keeps trying by itself for about a minute and a half. If the server is still not up by then, the page says "Couldn't load the page": press **Try again**.
+**Open the app** at https://meeting-manager-ve73.onrender.com, or run it on your own machine with `docker compose up --build` and open http://localhost:8080 (see the [README](../README.md#run-it-locally)). The online demo sleeps after 15 minutes without use, so the first page can take about a minute. While it waits, the page says "Waking up the server, this can take about a minute" and keeps trying by itself for about a minute and a half. If the server is still not up by then, the page says "Couldn't load the page" and "We couldn't reach the server. Please try again.": press **Try again**. Saving is never retried by itself, so that nothing is saved twice: a save sent while the server sleeps can fail with the same message, and you send it again. Small parts of a page, the **Interviewers** and **Candidate Name** fields and the **Activity** list, only say what did not load, such as "Couldn't load interviewers", next to their own **Try again** button.
 
 **Sign in** with one of the demo accounts. They all use the password `Interview#2026`, published on purpose, and all data is made up.
 
@@ -330,7 +330,7 @@ When a whole meeting moves and keeps its length, only the start time is listed, 
 - **Unsaved changes.** Leaving a form with unsaved changes asks "Leave without saving?".
 - **Time zone.** Pages with times say which time zone they use, such as "Times shown in Asia/Bangkok (GMT+7)". Times are stored in UTC, so people in different time zones see the same meeting correctly.
 - **Messages after each action**, such as "Meeting booked", "Changes saved" and "Meeting cancelled".
-- **Waking up.** On the free plan the server sleeps; the app says so and keeps trying instead of showing an error.
+- **Waking up.** On the free plan the server sleeps; the app says so and keeps trying for about a minute and a half before it asks you to press **Try again**.
 - **Page not found.** The address of a meeting that was deleted, or any other address that does not exist, shows "Page not found" with **Back to Dashboard**.
 
 ---

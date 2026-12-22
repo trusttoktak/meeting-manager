@@ -3,7 +3,7 @@
 An internal web app for an HR team to schedule interviews with candidates: book meetings, assign interviewers, collect feedback after each round and record the outcome. Built as a take-home assignment for a Senior Full Stack position.
 
 **Live demo:** https://meeting-manager-ve73.onrender.com
-The demo runs on free plans. After 15 minutes without use the server sleeps, so the first request can take about a minute. The page shows "Waking up the server, this can take about a minute" and retries by itself for about a minute and a half. If the server is still not up by then, the page says "Couldn't load the page": press Try again.
+The demo runs on free plans. After 15 minutes without use the server sleeps, so the first request can take about a minute. While it waits, the page shows "Waking up the server, this can take about a minute" and retries by itself for about a minute and a half. If the server is still not up by then, the page says "Couldn't load the page" and "We couldn't reach the server. Please try again.": press Try again. Saving is never retried by itself, so that nothing is saved twice: a save sent while the server sleeps can fail with the same message, and you send it again. Small parts of a page, the Interviewers and Candidate Name fields and the Activity list, only say what did not load, such as "Couldn't load interviewers", next to their own Try again button.
 
 ## Demo accounts
 
