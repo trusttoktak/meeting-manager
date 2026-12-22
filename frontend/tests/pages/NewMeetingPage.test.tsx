@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MeetingCreateInput } from '../../src/api/types';
 import { db, ids, signInAs } from '../../src/mocks/db';
 import { logoutButton } from '../auth-steps';
+import { noDialog } from '../candidate-steps';
 import { choice, clickTime, descriptionOf, errorOf, field, fillMeeting, fillNewCandidate, findOption, findPopup, pick, setWhen, submitButton } from '../meeting-form-steps';
 import { renderApp, setupMockApi } from '../render-app';
 
@@ -523,12 +524,19 @@ describe('the candidate of a booking (SPEC 4.3)', () => {
     await userEvent.click(await findOption(/^Ivy · /));
     let ask = within(await screen.findByRole('dialog', { name: 'Leave without saving?' }));
     await userEvent.click(ask.getByRole('button', { name: 'Stay' }));
+    await noDialog();
     expect(currentPath()).toBe('/meetings/new');
     expect(field('Title')).toHaveValue('Round 2');
     expect(choice('Candidate Name')).toHaveValue('Ivy');
     expect(screen.queryByText('Reopen this candidate to schedule a meeting')).not.toBeInTheDocument();
     await userEvent.click(choice('Candidate Name'));
-    await userEvent.click(await findOption(/^Ivy · /));
+    const found = await findOption(/^Ivy · /);
+    const held = holdCandidates();
+    await userEvent.click(found);
+    await waitFor(() => expect(held.asked).toBe(1));
+    // It asks once it knows that she is still closed, not while she is loaded again.
+    expect(screen.queryByRole('dialog', { name: 'Leave without saving?' })).not.toBeInTheDocument();
+    await held.answer();
     ask = within(await screen.findByRole('dialog', { name: 'Leave without saving?' }));
     await userEvent.click(ask.getByRole('button', { name: 'Leave' }));
     expect(await screen.findByText('Reopen this candidate to schedule a meeting')).toBeInTheDocument();
@@ -1061,6 +1069,7 @@ describe('leaving the form (SPEC 4, every page)', () => {
     let dialog = within(await screen.findByRole('dialog', { name: 'Leave without saving?' }));
     expect(dialog.getByText('What you entered will be lost.')).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: 'Stay' }));
+    await noDialog();
     expect(currentPath()).toBe('/meetings/new');
     expect(field('Title')).toHaveValue('Round 2');
     await leave();
