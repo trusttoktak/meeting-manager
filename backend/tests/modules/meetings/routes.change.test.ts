@@ -339,6 +339,35 @@ describe('POST /api/meetings/:id/cancel', () => {
     expect(codeOf(await cancel(cancelledAndEnded.id))).toBe('MEETING_CANCELLED');
   });
 
+  it('R4: waits for someone who is cancelling the meeting at the same moment, and records one cancellation', async () => {
+    const meeting = await meetingAt(24);
+    const response = await duringUncommitted(
+      db,
+      (tx) =>
+        tx.meeting.update({
+          where: { id: meeting.id },
+          data: { status: 'CANCELLED', activities: { create: { actorId: dan.id, action: 'CANCELLED' } } },
+        }),
+      () => cancel(meeting.id),
+    );
+    expect(response.status).toBe(409);
+    expect(codeOf(response)).toBe('MEETING_CANCELLED');
+    expect(await activities()).toMatchObject([{ action: 'CANCELLED', actorId: dan.id }]);
+  });
+
+  it('R5: waits for someone who is moving the meeting into the past at the same moment', async () => {
+    const meeting = await meetingAt(24);
+    const response = await duringUncommitted(
+      db,
+      (tx) => tx.meeting.update({ where: { id: meeting.id }, data: times(-2, -1) }),
+      () => cancel(meeting.id),
+    );
+    expect(response.status).toBe(409);
+    expect(codeOf(response)).toBe('MEETING_ENDED');
+    expect(await db.meeting.findUniqueOrThrow({ where: { id: meeting.id } })).toMatchObject({ status: 'PENDING' });
+    expect(await activities()).toEqual([]);
+  });
+
   it('R5: cannot cancel a meeting that has ended, but can while it is running', async () => {
     const ended = await meetingAt(-2, -1);
     expect(codeOf(await cancel(ended.id).expect(409))).toBe('MEETING_ENDED');
