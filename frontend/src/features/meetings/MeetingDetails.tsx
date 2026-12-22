@@ -127,7 +127,7 @@ export function MeetingDetails({ meeting, now, onAction, onCalendarFile }: Meeti
         {isActivityOpen && (
           <>
             <Divider style={{ margin: '14px 0 10px' }} />
-            <ActivityList meetingId={id} />
+            <ActivityList meetingId={id} of={of} />
           </>
         )}
       </div>

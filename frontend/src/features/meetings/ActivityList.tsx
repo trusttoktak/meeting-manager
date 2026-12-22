@@ -8,8 +8,8 @@ import { formatDay } from '../../lib/dates';
 import { describeActivity } from './activity';
 import { useMeetingActivity } from './queries';
 
-/** Who changed what, newest first. Loads when it is shown for the first time. */
-export function ActivityList({ meetingId }: { meetingId: string }) {
+/** Who changed what, newest first. Loads when it is shown for the first time. `of` names the meeting for a screen reader. */
+export function ActivityList({ meetingId, of }: { meetingId: string; of: string }) {
   const query = useMeetingActivity(meetingId);
   const { data, isFetching, failureReason } = query;
   const waking = useWaking(isFetching, failureReason);
@@ -18,7 +18,7 @@ export function ActivityList({ meetingId }: { meetingId: string }) {
   // Always the same element, where the keyboard can stay while what is in it changes
   const inPart = (content: ReactNode) => <div ref={part}>{content}</div>;
 
-  if (!data && !isFetching) return inPart(<RetryNote text="Couldn't load the activity" onRetry={onClick} buttonRef={ref} />);
+  if (!data && !isFetching) return inPart(<RetryNote text="Couldn't load the activity" onRetry={onClick} buttonRef={ref} of={of} />);
   if (!data) {
     return inPart(
       <Flex role="status" align="center" gap="small">

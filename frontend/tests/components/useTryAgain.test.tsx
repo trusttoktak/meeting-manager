@@ -286,7 +286,8 @@ describe('the keyboard after "Try again" (SPEC 4, every page)', () => {
     const toggle = card(NEXT).getByRole('button', { name: /^Activity/ });
     await userEvent.click(toggle);
     await card(NEXT).findByText("Couldn't load the activity");
-    const retry = () => card(NEXT).getByRole('button', { name: 'Try again' });
+    // Named after the meeting, like the other buttons of the card (SPEC 4, every page)
+    const retry = () => card(NEXT).getByRole('button', { name: /^Try again: / });
     const again = hold('/api/meetings/:id/activity', serverError);
     await pressTryAgain(retry());
     await waitFor(() => expect(again.asked).toBe(1));

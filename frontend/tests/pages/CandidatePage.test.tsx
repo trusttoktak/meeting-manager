@@ -341,6 +341,19 @@ describe('who may do what (SPEC 4.4)', () => {
     expect(card(PAST).getByRole('list', { name: `Feedback: ${PAST}, Dec 14, 2026 · 2:00 PM` })).toBeInTheDocument();
   });
 
+  it('names apart the buttons that load the activity of each meeting again (SPEC 4, every page; WCAG 2.5.3)', async () => {
+    db.meetings.push({ ...meetingOf('Alice', NEXT), id: 'second', startAt: '2026-12-22T07:00:00.000Z', endAt: '2026-12-22T08:00:00.000Z', feedback: [], activity: [] });
+    await openCandidate();
+    server.use(http.get('/api/meetings/:id/activity', serverError));
+    const info = section('Meeting Info');
+    const times = [NEXT_AT, 'Dec 22, 2026 · 2:00 PM'];
+    for (const at of times) await userEvent.click(info.getByRole('button', { name: `Activity: ${NEXT}, ${at}` }));
+    await waitFor(() => expect(info.getAllByText("Couldn't load the activity")).toHaveLength(2));
+    for (const at of times) {
+      expect(info.getByRole('button', { name: `Try again: ${NEXT}, ${at}` })).toHaveTextContent('Try again');
+    }
+  });
+
   it('names apart a cancelled meeting and one booked again at its time with the same title (SPEC 4, every page)', async () => {
     db.meetings.push({ ...meetingOf('Alice', PAST), id: 'cancelled', status: 'CANCELLED', feedback: [], activity: [] });
     await openCandidate();
@@ -566,7 +579,7 @@ describe('the activity of a meeting (SPEC 4.4)', () => {
     await userEvent.click(toggle());
     expect(await card(NEXT).findByText("Couldn't load the activity")).toBeInTheDocument();
     server.resetHandlers();
-    await userEvent.click(card(NEXT).getByRole('button', { name: 'Try again' }));
+    await userEvent.click(card(NEXT).getByRole('button', { name: `Try again: ${NEXT}, ${NEXT_AT}` }));
     expect(await card(NEXT).findByText(/created the meeting/)).toBeInTheDocument();
   });
 });
