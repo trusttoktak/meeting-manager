@@ -222,7 +222,7 @@ The assignment describes one person managing meetings. A real HR team has severa
 1. On the login page, select **Sign up**.
 2. Enter your name, email, a password and the password again. The rules under the password field tick off as you type: 8 to 16 characters, with an uppercase letter, a lowercase letter, a number and one of `! @ # $ % ^ & * _ - . ?`. Very common passwords such as `Password1!` are refused.
 3. Select **Sign Up**. The page shows "Waiting for approval". You cannot log in yet.
-4. A recruiter sees **Team (1)** in the top bar, opens it, picks a role and selects **Approve**, or selects **Reject**.
+4. A recruiter sees the number of people waiting on **Team** in the top bar, such as **Team (2)** with the demo data, where Nok is already waiting. They open it, pick a role and select **Approve**, or select **Reject**.
 5. Now you can log in.
 
 ### Team page
@@ -260,7 +260,7 @@ The server checks every request against this table and reads the person's role a
 
 - Each meeting can have several interviewers, or none yet, because HR often books the candidate before knowing who will interview.
 - Once the date and times are filled in, each interviewer in the list shows **Available** or **Busy**. Busy people cannot be picked. While the app checks who is free, each one shows **Checking** and no one new can be picked.
-- A candidate cannot have two meetings at the same time, and neither can an interviewer. If someone else books the same time while you fill in the form, saving tells you who is busy, such as "Alice already has a meeting at this time." or "Dan is busy at this time."
+- A candidate cannot have two meetings at the same time, and neither can an interviewer. The form shows which interviewers are busy before you save. When the candidate already has a meeting at that time, or someone else books an interviewer while you fill in the form, saving tells you who is busy, such as "Alice already has a meeting at this time." or "Dan is busy at this time."
 - The database itself refuses overlapping meetings, so two bookings sent at the same moment cannot both get through.
 
 ### Candidates: email, details and several rounds
@@ -310,7 +310,7 @@ When a whole meeting moves and keeps its length, only the start time is listed, 
 
 ![My Calendar](guide/11-calendar.png)
 
-- **Add to Calendar** on an upcoming meeting downloads an `.ics` file that Google Calendar, Outlook and Apple Calendar can open.
+- **Add to Calendar** on an upcoming meeting downloads an `.ics` file in the standard iCalendar format (RFC 5545), to add to a calendar app.
 - **My Calendar**, the calendar icon in the top bar (in the ☰ menu on a phone), shows a month of the meetings you interview in. Days with meetings show how many. Select a day to list its meetings; select a meeting to open the candidate. Cancelled meetings are not shown.
 
 ### Works on phones, in dark mode and by keyboard

@@ -36,7 +36,7 @@ To run one side on its own, outside Docker Compose, see [`backend/README.md`](ba
 ## Features
 
 - **Meetings:** create, edit, cancel and delete, with title, notes, date, start and end time, status (Pending, Confirmed, Cancelled), meeting type and interviewers. The dashboard lists Upcoming and History, 10 per page, with search and filters kept in the URL.
-- **No double booking:** a candidate, or any interviewer, cannot be in two meetings at the same time. The form shows who is busy before you save, and the database refuses overlaps even when two bookings arrive at the same moment.
+- **No double booking:** a candidate, or any interviewer, cannot be in two meetings at the same time. The form shows which interviewers are busy before you save, saving reports a clash for the candidate, and the database refuses overlaps even when two bookings arrive at the same moment.
 - **Candidates:** a summary page with every round, feedback with a rating, each user's own interview notes, the outcome (In progress, Passed, Rejected) and a history of changes to each meeting.
 - **Accounts and roles:** people sign up, then a recruiter approves them and picks the role. Recruiters manage meetings and the team. Interviewers read every meeting and candidate, and give feedback on their own meetings. Only recruiters set the outcome of a candidate, and the candidate page shows it only to them.
 - **Calendar:** download any upcoming meeting as an `.ics` file, and see your interviews by month on My Calendar.
@@ -84,6 +84,7 @@ The brief left these open, so each was decided with a reason. The full list, in 
 | Passwords hashed with Argon2id; login and sign up limited to 10 tries a minute per IP | OWASP's first choice, and a brake on guessing |
 | Times stored in UTC, shown in the browser's time zone with its name | People in different time zones see the same meeting correctly |
 | The app's own logo where the wireframe asks for a company logo | None was given, and a real company's logo needs its permission |
+| Interview notes: one per person for each candidate, where the wireframe has one text area | Several people write about the same candidate. With one box, a save would overwrite someone else's text, and nobody could tell who wrote what |
 
 ## Tests and CI
 
