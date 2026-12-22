@@ -12,7 +12,7 @@ Every account uses the password `Interview#2026`. It is published on purpose so 
 | Email | Role | Notes |
 |---|---|---|
 | `recruiter@example.com` | Recruiter | Can do everything, including the Team page |
-| `dan@example.com` | Interviewer | Views everything, gives feedback on own meetings |
+| `dan@example.com` | Interviewer | Reads every meeting and candidate, gives feedback on own meetings |
 | `mia@example.com` | Interviewer | |
 | `ploy@example.com` | Interviewer | |
 | `nok@example.com` | Interviewer | Waiting for approval, so login is refused until a recruiter approves it on the Team page |
@@ -38,7 +38,7 @@ To run one side on its own, outside Docker Compose, see [`backend/README.md`](ba
 - **Meetings:** create, edit, cancel and delete, with title, notes, date, start and end time, status (Pending, Confirmed, Cancelled), meeting type and interviewers. The dashboard lists Upcoming and History, 10 per page, with search and filters kept in the URL.
 - **No double booking:** a candidate, or any interviewer, cannot be in two meetings at the same time. The form shows who is busy before you save, and the database refuses overlaps even when two bookings arrive at the same moment.
 - **Candidates:** a summary page with every round, feedback with a rating, each user's own interview notes, the outcome (In progress, Passed, Rejected) and a history of changes to each meeting.
-- **Accounts and roles:** people sign up, then a recruiter approves them and picks the role. Recruiters manage meetings and the team. Interviewers see everything and give feedback on their own meetings.
+- **Accounts and roles:** people sign up, then a recruiter approves them and picks the role. Recruiters manage meetings and the team. Interviewers read every meeting and candidate, and give feedback on their own meetings. Only recruiters set the outcome of a candidate, and the candidate page shows it only to them.
 - **Calendar:** download any upcoming meeting as an `.ics` file, and see your interviews by month on My Calendar.
 - **Light and dark themes**, usable from 360 px wide phones to desktop, and by keyboard.
 
@@ -95,8 +95,11 @@ The brief left these open, so each was decided with a reason. The full list, in 
 ## Limitations
 
 - A meeting starts and ends on the same day, because the form has one date field.
+- A meeting cannot start in the past: the app is for booking ahead, so a past time is most likely a wrong date. An interview that already happened cannot be added afterwards.
 - No email is sent: no notifications, email verification or password reset. The `.ics` file stands in for invitations, and a recruiter must know whom they approve.
 - Logout clears the cookie but does not revoke a token copied before.
+- Sign up tells whether an email already has an account, because there is no email to say it privately. Login does not.
+- The limit of tries per IP holds for requests through the site. On Render the backend also has an address of its own, and a caller who uses it directly could fake their IP to get around the limit.
 - Two interviewers with the same name are told apart by email in the list and on the Remove button, but the chosen ones show only the name, and the busy message from the API names them only by name.
 - On the free plan the backend sleeps when idle (see the live demo note above).
 - `npm audit` reports 3 high findings in the backend. All come from `effect`, which only the Prisma CLI uses to read its config, and request data never reaches it. The only fix offered is going back to Prisma 6.

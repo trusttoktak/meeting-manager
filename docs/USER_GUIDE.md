@@ -9,7 +9,7 @@ This guide has two parts:
 - **[Part 1](#part-1-what-the-assignment-asks-for)** walks through every screen and feature the assignment asks for, in the order of its wireframes, and ends with a table that maps each requirement to where it is and what checks it.
 - **[Part 2](#part-2-what-was-added)** covers what was added beyond the assignment, each with one line on why.
 
-Every section is labelled **Assignment** or **Added**. Screens are from the app itself, on a desktop in the light theme unless the caption says otherwise.
+Every section is labelled **Assignment** or **Added**. Screens are from the app itself, on a desktop in the light theme unless the text says otherwise.
 
 ## Contents
 
@@ -80,12 +80,12 @@ Each card shows:
 - The interviewers, or "No interviewer yet".
 - **View Details**, which opens the candidate's summary page.
 
-Meetings are listed 10 per page, the nearest first, with page numbers below the list.
+Meetings are listed 10 per page, the nearest first. Below the list, **‹ Prev** and **Next ›** turn the pages, with "Page 1 of 2" between them.
 
 To find a meeting:
 
 - **Search candidate or title** matches the candidate's name or the meeting title as you type.
-- **Status** shows only Pending, Confirmed or Cancelled meetings.
+- **Status** shows only Pending, Confirmed or Cancelled meetings. A cancelled meeting moves to **History**, so Cancelled finds nothing under **Upcoming**.
 - **My interviews only** shows only meetings you interview in. It starts on for interviewers and off for recruiters.
 - The **History** tab, headed "Meeting History", lists meetings that have ended or were cancelled, the latest first. Ended meetings carry a grey **Ended** label.
 
@@ -260,7 +260,7 @@ The server checks every request against this table and reads the person's role a
 
 - Each meeting can have several interviewers, or none yet, because HR often books the candidate before knowing who will interview.
 - Once the date and times are filled in, each interviewer in the list shows **Available** or **Busy**. Busy people cannot be picked. While the app checks who is free, each one shows **Checking** and no one new can be picked.
-- A candidate cannot have two meetings at the same time, and neither can an interviewer. If someone else books the same time while you fill in the form, saving tells you who is busy: "This candidate already has a meeting at this time." or "Some interviewers are busy at this time."
+- A candidate cannot have two meetings at the same time, and neither can an interviewer. If someone else books the same time while you fill in the form, saving tells you who is busy, such as "Alice already has a meeting at this time." or "Dan is busy at this time."
 - The database itself refuses overlapping meetings, so two bookings sent at the same moment cannot both get through.
 
 ### Candidates: email, details and several rounds
@@ -276,7 +276,7 @@ The server checks every request against this table and reads the person's role a
 
 **Added** · *Why:* several rounds need a conclusion.
 
-- The **Outcome** on the summary page is **In progress**, **Passed** or **Rejected**. Recruiters set it.
+- The **Outcome** on the summary page is **In progress**, **Passed** or **Rejected**. Only recruiters see it there and set it.
 - Passed and Rejected cannot be chosen while the candidate still has an upcoming meeting.
 - A candidate with an outcome cannot get new meetings. In the booking form they still appear in the list, marked "Reopen to schedule", so nobody adds them again as a new candidate. Set the outcome back to In progress to book again.
 
@@ -285,7 +285,7 @@ The server checks every request against this table and reads the person's role a
 **Added** · *Why:* the wireframe has one notes box, but several people interview the same candidate and should not overwrite each other.
 
 - **My notes** is yours to edit. Select **Save Notes**, and the time appears next to the button, such as "Last saved Dec 17, 2026 · 8:30 PM".
-- **Notes of others** shows everyone else's notes with their name and date, read only.
+- Below them are everyone else's notes, with their name and date, read only.
 - Notes belong to the candidate, not to one meeting, and can be changed at any time. Feedback is the score for one round and cannot be changed.
 - Empty your notes and save to delete them.
 
@@ -331,10 +331,10 @@ When a whole meeting moves and keeps its length, only the start time is listed, 
 - **Time zone.** Pages with times say which time zone they use, such as "Times shown in Asia/Bangkok (GMT+7)". Times are stored in UTC, so people in different time zones see the same meeting correctly.
 - **Messages after each action**, such as "Meeting booked", "Changes saved" and "Meeting cancelled".
 - **Waking up.** On the free plan the server sleeps; the app says so and keeps trying instead of showing an error.
-- **Page not found.** A deleted meeting or candidate, or a wrong address, shows "Page not found" with **Back to Dashboard**.
+- **Page not found.** The address of a meeting that was deleted, or any other address that does not exist, shows "Page not found" with **Back to Dashboard**.
 
 ---
 
 ## Limitations
 
-What the app does not do yet, and the plan for each, are in the README: [Limitations](../README.md#limitations) and [What's next](../README.md#whats-next).
+What the app does not do yet, and the plan for each, are in the README: [Limitations](../README.md#limitations) and [What's next](../README.md#whats-next), and in section 13 of [`docs/SPEC.md`](SPEC.md) (in Thai).
