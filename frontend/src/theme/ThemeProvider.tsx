@@ -1,3 +1,4 @@
+import { LoadingOutlined } from '@ant-design/icons';
 import { App, ConfigProvider } from 'antd';
 import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { getThemeConfig } from './tokens';
@@ -17,6 +18,10 @@ const modalConfig = {
     footer: { display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', rowGap: 8 },
   },
 } as const;
+
+// The icon antd shows on a button that sends grows in and shrinks away. When the answer comes before it has grown, it
+// stays behind out of sight, and a screen reader still reads the button as "loading". Given here, it goes with the wait.
+const buttonConfig = { loadingIcon: <LoadingOutlined /> };
 
 // Also read by the inline script in index.html
 const STORAGE_KEY = 'theme';
@@ -62,7 +67,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return (
     <ThemeContext value={context}>
-      <ConfigProvider theme={config} form={formConfig} modal={modalConfig}>
+      <ConfigProvider theme={config} button={buttonConfig} form={formConfig} modal={modalConfig}>
         <App>{children}</App>
       </ConfigProvider>
     </ThemeContext>

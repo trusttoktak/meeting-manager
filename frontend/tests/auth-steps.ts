@@ -5,7 +5,7 @@ import { MOCK_PASSWORD } from '../src/mocks/db';
 
 /** A page that needs a login */
 export const PAGE = '/candidates/123?from=mail#notes';
-// The end of the name only: jsdom never finishes the animation that removes the loading icon.
+// The end of the name only: while it sends, its name starts with the icon of the wait.
 export const loginButton = () => screen.findByRole('button', { name: /Login$/ });
 export const logoutButton = () => screen.findByRole('button', { name: /Logout$/ });
 

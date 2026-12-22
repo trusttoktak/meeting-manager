@@ -241,6 +241,20 @@ describe('signing up (SPEC 3, 4.6)', () => {
     expect(field('Confirm Password')).toHaveValue(GOOD);
   });
 
+  it('is named "Sign Up" again once a sign up is refused, without the icon of the wait (SPEC 4, every page; WCAG 2.5.3)', async () => {
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => { answer = resolve; });
+    server.use(http.post('/api/auth/register', async () => { await gate; return undefined; }));
+    await open();
+    await fill({ email: 'dan@example.com' });
+    await userEvent.click(signUpButton());
+    // The answer comes right after the button has started to show that it waits.
+    expect(await within(signUpButton()).findByRole('img', { name: 'loading' })).toBeInTheDocument();
+    answer();
+    await waitFor(() => expect(errorOf(field('Email'))).toBe('This email already has an account.'));
+    expect(screen.getByRole('button', { name: 'Sign Up' })).toBeEnabled();
+  });
+
   it('says under the password that it is too easy to guess', async () => {
     await open();
     await fill({ password: 'Password1!' });

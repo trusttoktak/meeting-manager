@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
@@ -34,6 +34,19 @@ describe('login (SPEC 3, 4.1)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
     expect(screen.getByLabelText('Email')).toHaveValue(email);
     expect(screen.getByLabelText('Password')).toHaveValue(password);
+  });
+
+  it('is named "Login" again once a login is refused, without the icon of the wait (SPEC 4, every page; WCAG 2.5.3)', async () => {
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => { answer = resolve; });
+    server.use(http.post('/api/auth/login', async () => { await gate; return undefined; }));
+    renderApp('/login');
+    await logIn('nok@example.com', MOCK_PASSWORD);
+    // The answer comes right after the button has started to show that it waits.
+    expect(await within(await loginButton()).findByRole('img', { name: 'loading' })).toBeInTheDocument();
+    answer();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your account is waiting for approval.');
+    expect(screen.getByRole('button', { name: 'Login' })).toBeEnabled();
   });
 
   it('R10: tells that an account is disabled', async () => {
