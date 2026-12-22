@@ -1,16 +1,19 @@
 import { useMutationState, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Card, Flex, Select, Tag, theme, Typography } from 'antd';
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { errorMessage } from '../api/errors';
+import { errorMessage, WAKING_MESSAGE } from '../api/errors';
 import type { Role, User } from '../api/types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PageStatus } from '../components/PageStatus';
+import { useWaking } from '../components/useWaking';
 import { useAuth } from '../features/auth/useAuth';
 import { roleLabels, roleOptions } from '../features/team/labels';
 import { accountKey, accountsKey, useChangeAccount, useUsers } from '../features/team/queries';
 import type { AccountChange, TeamDialog } from '../features/team/types';
 import { formatDay } from '../lib/dates';
 import { useIsMobile } from '../theme/useMediaQuery';
+
+const LOAD_FAILED = "Couldn't load the team";
 
 /** Where the keyboard goes when the button that was used is gone */
 interface Refocus {
@@ -21,8 +24,12 @@ interface Refocus {
 }
 
 export function TeamPage() {
+  const { token } = theme.useToken();
   const client = useQueryClient();
   const users = useUsers();
+  const { data, error, failureReason, isFetching } = users;
+  // Without data, PageStatus tells about the wait and the error.
+  const waking = useWaking(isFetching && data !== undefined, failureReason);
   const [dialog, setDialog] = useState<TeamDialog | null>(null);
   const used = useRef<string | null>(null);
   const rows = useRef(new Map<string, HTMLElement>());
@@ -51,7 +58,20 @@ export function TeamPage() {
       <Typography.Title level={3} aria-level={1} style={{ margin: 0 }}>
         Team
       </Typography.Title>
-      {users.data ? <Lists users={users.data.data} onAsk={setDialog} refocus={refocus} /> : <PageStatus query={users} title="Couldn't load the team" level={2} />}
+      {/* Always there, because a screen reader only announces what changes inside it */}
+      <div role="status">{waking && <Alert role="none" showIcon type="info" title={WAKING_MESSAGE} style={{ marginTop: token.margin }} />}</div>
+      {data && error && !waking && (
+        <Alert
+          role="alert"
+          showIcon
+          type="warning"
+          title={LOAD_FAILED}
+          description={errorMessage(error)}
+          action={<Button size="small" loading={isFetching} onClick={() => void users.refetch()}>Try again</Button>}
+          style={{ marginTop: token.margin }}
+        />
+      )}
+      {data ? <Lists users={data.data} onAsk={setDialog} refocus={refocus} /> : <PageStatus query={users} title={LOAD_FAILED} level={2} />}
       {dialog && <ConfirmChange key={dialog.user.id} dialog={dialog} onClosed={() => setDialog(null)} />}
     </>
   );
@@ -110,6 +130,7 @@ function Account({ user, onAsk, refocus }: { user: User; onAsk: (dialog: TeamDia
   const name = `${user.name}${isOwn ? ' (you)' : ''}`;
   const client = useQueryClient();
   const change = useChangeAccount(user.id, (input: AccountChange) => input);
+  const waking = useWaking(change.isPending);
   // Sent with Approve, not before (SPEC 4.7)
   const [approveAs, setApproveAs] = useState<Role>('INTERVIEWER');
   const busy = change.isPending;
@@ -197,6 +218,9 @@ function Account({ user, onAsk, refocus }: { user: User; onAsk: (dialog: TeamDia
           {controls}
         </Flex>
         {change.error && <Alert role="alert" showIcon type="error" title={errorMessage(change.error)} style={{ marginTop: token.marginSM }} />}
+        <Typography.Text type="secondary" role="status" style={{ display: 'block', marginTop: waking ? token.marginSM : 0 }}>
+          {waking && WAKING_MESSAGE}
+        </Typography.Text>
       </Card>
     </li>
   );

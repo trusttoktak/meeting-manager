@@ -1,8 +1,8 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { focusManager } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw/http';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserUpdateInput } from '../../src/api/types';
 import { db, ids, signInAs } from '../../src/mocks/db';
 import { expectDashboard, logoutButton } from '../auth-steps';
@@ -10,6 +10,7 @@ import { dialog, noDialog } from '../candidate-steps';
 import { renderApp, setupMockApi } from '../render-app';
 import { stubDevice } from '../system-theme';
 
+const WAKING = 'Waking up the server, this can take about a minute';
 const server = setupMockApi();
 afterEach(() => focusManager.setFocused(undefined));
 
@@ -39,11 +40,15 @@ const namesIn = (list: HTMLElement) => within(list).queryAllByRole('listitem').m
 const shownRole = (row: ReturnType<typeof rowIn>) => ['Recruiter', 'Interviewer'].filter((role) => row.queryByTitle(role));
 const teamLink = () => within(screen.getByRole('banner')).getByRole('link', { name: /^Team/ });
 
-async function chooseRole(row: ReturnType<typeof rowIn>, role: 'Recruiter' | 'Interviewer') {
+async function openRoles(row: ReturnType<typeof rowIn>, role: 'Recruiter' | 'Interviewer') {
   await userEvent.click(row.getByRole('combobox', { name: /^Role of / }));
   const [last] = (await screen.findAllByRole('option', { name: role })).slice(-1);
   if (!last) throw new Error(`No option ${role}`);
-  await userEvent.click(last);
+  return last;
+}
+
+async function chooseRole(row: ReturnType<typeof rowIn>, role: 'Recruiter' | 'Interviewer') {
+  await userEvent.click(await openRoles(row, role));
 }
 
 async function openTeam() {
@@ -330,6 +335,61 @@ describe('Team (SPEC 3, 4.7)', () => {
     });
   });
 
+  describe('a change that takes long (SPEC 10)', () => {
+    const button = (name: string) => () => Promise.resolve(screen.getByRole('button', { name }));
+
+    it.each([
+      { change: 'Approve', name: 'Nok', control: button('Approve Nok') },
+      { change: 'Enable', name: 'Ploy', control: button('Enable Ploy') },
+      { change: 'another role', name: 'Dan', control: () => openRoles(rowIn(members(), 'Dan'), 'Recruiter') },
+    ])('explains a wait of more than 5 seconds for $change on the account itself', async ({ name, control }) => {
+      userOf(ids.ploy).status = 'DISABLED';
+      let finish = () => {};
+      const gate = new Promise<void>((resolve) => { finish = resolve; });
+      server.use(http.patch('/api/users/:id', async () => {
+        await gate;
+        return HttpResponse.json({ error: { code: 'INTERNAL_ERROR', message: 'stack trace' } }, { status: 500 });
+      }, { once: true }));
+      await openTeam();
+      const pressed = await control();
+      const row = within(screen.getByRole('listitem', { name }));
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-16T03:00:00Z') });
+      // There before it says anything, as a screen reader only reads out what changes inside it
+      expect(row.getByRole('status')).toBeEmptyDOMElement();
+      fireEvent.click(pressed);
+      await act(() => vi.advanceTimersByTimeAsync(4_500));
+      expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(row.getByRole('status')).toHaveTextContent(WAKING);
+      expect(screen.getAllByText(WAKING)).toHaveLength(1);
+      // Over, so there is nothing to wait for any more
+      finish();
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(row.getByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
+      expect(row.getByRole('status')).toBeEmptyDOMElement();
+      expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['a 503', () => new HttpResponse(null, { status: 503 }), 100],
+      ['a connection that drops after more than 5 seconds', () => HttpResponse.error(), 5_500],
+    ])('asks to try again after %s, as it is not sent again by itself', async (_, answer, wait) => {
+      let calls = 0;
+      let finish = () => {};
+      const gate = new Promise<void>((resolve) => { finish = resolve; });
+      server.use(http.patch('/api/users/:id', async () => { calls += 1; await gate; return answer(); }));
+      await openTeam();
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-16T03:00:00Z') });
+      fireEvent.click(screen.getByRole('button', { name: 'Approve Nok' }));
+      await act(() => vi.advanceTimersByTimeAsync(wait));
+      finish();
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(rowIn(waiting(), 'Nok').getByRole('alert')).toHaveTextContent("We couldn't reach the server. Please try again.");
+      expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
+      expect(calls).toBe(1);
+    });
+  });
+
   it('R11: explains with its own words when the API refuses a change of the own account', async () => {
     server.use(http.patch('/api/users/:id', () =>
       HttpResponse.json({ error: { code: 'CANNOT_CHANGE_SELF', message: 'raw text' } }, { status: 409 })));
@@ -358,6 +418,111 @@ describe('Team (SPEC 3, 4.7)', () => {
       expect(await screen.findByText('Something went wrong. Please try again.')).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
       expect(await screen.findByRole('region', { name: 'Members' })).toBeInTheDocument();
+    });
+  });
+
+  describe('loading the open list again', () => {
+    const LOAD_FAILED = "Couldn't load the team";
+    const serverError = () => HttpResponse.json({ error: { code: 'INTERNAL_ERROR', message: 'stack trace' } }, { status: 500 });
+    const everyone = ['Demo Recruiter (you)', 'Dan', 'Mia', 'Ploy'];
+    const comeBack = () => act(() => focusManager.setFocused(true));
+    /** The message about the list: in the page, unlike "Role changed", and not in the row of an account */
+    const listAlert = () => within(screen.getByRole('main')).queryAllByRole('alert').find((alert) => !alert.closest('li'));
+    const findListAlert = () =>
+      waitFor(() => {
+        const alert = listAlert();
+        if (!alert) throw new Error('No message about the list');
+        return alert;
+      });
+
+    it('explains a wait of more than 5 seconds, with the list still in view (SPEC 10)', async () => {
+      await openTeam();
+      let finish = () => {};
+      const gate = new Promise<void>((resolve) => { finish = resolve; });
+      server.use(http.get('/api/users', async () => { await gate; return HttpResponse.json({ data: db.users }); }));
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-16T03:00:00Z') });
+      // Changes are only read out inside a region that was already there.
+      const regions = screen.getAllByRole('status');
+      comeBack();
+      await act(() => vi.advanceTimersByTimeAsync(4_500));
+      expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      const region = screen.getByText(WAKING).closest('[role="status"]');
+      expect(regions).toContain(region);
+      expect(region?.closest('li')).toBeNull();
+      expect(namesIn(members())).toEqual(everyone);
+      finish();
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
+      expect(namesIn(members())).toEqual(everyone);
+    });
+
+    it('explains the wait while a sleeping server is asked again by itself (SPEC 10)', async () => {
+      await openTeam();
+      server.use(http.get('/api/users', () => new HttpResponse(null, { status: 503 })));
+      comeBack();
+      expect(await screen.findByText(WAKING)).toBeInTheDocument();
+      expect(listAlert()).toBeUndefined();
+      expect(namesIn(members())).toEqual(everyone);
+    });
+
+    it('says that the server cannot be reached once it has stopped asking', async () => {
+      await openTeam();
+      server.use(http.get('/api/users', () => new HttpResponse(null, { status: 503 })));
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-16T03:00:00Z') });
+      comeBack();
+      for (let wait = 0; wait < 120 && !listAlert(); wait += 1) await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(listAlert()).toHaveTextContent(LOAD_FAILED);
+      expect(listAlert()).toHaveTextContent("We couldn't reach the server. Please try again.");
+      expect(screen.queryByText(WAKING)).not.toBeInTheDocument();
+      expect(namesIn(members())).toEqual(everyone);
+    });
+
+    it('says when it failed and keeps the list, until it is loaded on request', async () => {
+      await openTeam();
+      server.use(http.get('/api/users', serverError, { once: true }));
+      comeBack();
+      const alert = await findListAlert();
+      expect(alert).toHaveTextContent(LOAD_FAILED);
+      expect(alert).toHaveTextContent('Something went wrong. Please try again.');
+      expect(alert).not.toHaveTextContent('stack trace');
+      expect(namesIn(waiting())).toEqual(['Nok']);
+      expect(namesIn(members())).toEqual(everyone);
+      db.users.push({ ...userOf(ids.nok), id: 'lek-id', name: 'Lek', email: 'lek@example.com' });
+      await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(namesIn(waiting())).toContain('Lek'));
+      expect(listAlert()).toBeUndefined();
+    });
+
+    it('tells a saved change from a list that could not be loaded after it', async () => {
+      await openTeam();
+      server.use(http.get('/api/users', serverError, { once: true }));
+      await chooseRole(rowIn(members(), 'Dan'), 'Recruiter');
+      expect(await screen.findByText('Role changed')).toBeInTheDocument();
+      expect(await findListAlert()).toHaveTextContent(LOAD_FAILED);
+      expect(rowIn(members(), 'Dan').queryByRole('alert')).not.toBeInTheDocument();
+      expect(shownRole(rowIn(members(), 'Dan'))).toEqual(['Recruiter']);
+    });
+
+    it('keeps why a change failed on its account, apart from the message about the list', async () => {
+      await openTeam();
+      server.use(
+        http.patch('/api/users/:id', () => HttpResponse.error(), { once: true }),
+        http.get('/api/users', serverError, { once: true }),
+      );
+      await chooseRole(rowIn(members(), 'Dan'), 'Recruiter');
+      const alert = await findListAlert();
+      expect(alert).toHaveTextContent(LOAD_FAILED);
+      const why = rowIn(members(), 'Dan').getByRole('alert');
+      expect(why).toHaveTextContent("We couldn't reach the server. Please try again.");
+      expect(why).not.toHaveTextContent(LOAD_FAILED);
+      // Loads the list, and does not send the change again
+      const changes = recordChanges();
+      await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(listAlert()).toBeUndefined());
+      expect(changes).toEqual([]);
+      expect(rowIn(members(), 'Dan').getByRole('alert')).toBe(why);
+      expect(shownRole(rowIn(members(), 'Dan'))).toEqual(['Interviewer']);
     });
   });
 
