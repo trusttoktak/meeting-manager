@@ -97,6 +97,7 @@ The brief left these open, so each was decided with a reason. The full list, in 
 
 - A meeting starts and ends on the same day, because the form has one date field.
 - A meeting cannot start in the past: the app is for booking ahead, so a past time is most likely a wrong date. An interview that already happened cannot be added afterwards.
+- Delete removes a meeting for good, with its feedback and activity, and leaves no record of who deleted it. Cancel keeps a meeting and its history.
 - No email is sent: no notifications, email verification or password reset. The `.ics` file stands in for invitations, and a recruiter must know whom they approve.
 - Logout clears the cookie but does not revoke a token copied before.
 - Sign up tells whether an email already has an account, because there is no email to say it privately. Login does not.
@@ -119,6 +120,7 @@ The brief left these open, so each was decided with a reason. The full list, in 
 | Performance work driven by measurement | Profile first, then memoise or split code where it is actually slow |
 | Safer migrations on real data | Test new migrations against a copy of real data in CI, back up first, run migrations as a deploy step |
 | A candidates page | Search, filter by position and outcome, pagination, and a trigram index if search gets slow |
+| An audit log kept apart from meetings | Record who created, changed, cancelled or deleted what, and when, in a table a delete does not reach, so a deleted meeting leaves a trace; purge it after a set time under the data protection policy |
 
 ## How this was built
 
