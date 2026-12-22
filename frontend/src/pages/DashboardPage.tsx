@@ -5,6 +5,7 @@ import { Navigate } from 'react-router';
 import { errorMessage, WAKING_MESSAGE } from '../api/errors';
 import { LinkButton } from '../components/LinkButton';
 import { PageStatus } from '../components/PageStatus';
+import { useTryAgain } from '../components/useTryAgain';
 import { useWaking } from '../components/useWaking';
 import { Can } from '../features/auth/Can';
 import { toSearch, useMeetingFilters } from '../features/meetings/filters';
@@ -37,9 +38,10 @@ function Dashboard() {
   const { filters, change, clear, isFiltered } = useMeetingFilters();
   const [searchText, setSearchText] = useSearchText(filters.q, (q) => change({ q }, { replace: true }));
   const meetings = useMeetings(filters);
-  const { data, error, failureReason, isFetching, isPlaceholderData, refetch } = meetings;
+  const { data, error, failureReason, isFetching, isPlaceholderData } = meetings;
   // Without data, PageStatus tells about the wait and the error.
   const waking = useWaking(isFetching && data !== undefined, failureReason);
+  const tryAgain = useTryAgain(meetings);
   // Whether the list in view came from filters. An empty list that is kept while the next one loads still says what it
   // said, as SPEC 4.2 keeps the list.
   const [isShownFiltered, setIsShownFiltered] = useState(isFiltered);
@@ -73,7 +75,8 @@ function Dashboard() {
   );
 
   const list = !data ? (
-    <PageStatus query={meetings} title={LOAD_FAILED} level={2} />
+    // The list of the search before stands in while it tries again (SPEC 4.2).
+    <PageStatus query={meetings} title={LOAD_FAILED} level={2} tryAgain={tryAgain} />
   ) : isEmpty ? null : (
     <Flex vertical gap={12}>
       <Flex
@@ -128,7 +131,7 @@ function Dashboard() {
                     type="warning"
                     title={LOAD_FAILED}
                     description={errorMessage(error)}
-                    action={<Button size="small" loading={isFetching} onClick={() => void refetch()}>Try again</Button>}
+                    action={<Button size="small" loading={isFetching} {...tryAgain}>Try again</Button>}
                     style={{ marginBottom: 12 }}
                   />
                 )}

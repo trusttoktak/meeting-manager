@@ -1,8 +1,10 @@
 import { CloseOutlined, ExclamationCircleFilled } from '@ant-design/icons';
-import { Flex, Form, Select, Tag, theme, Typography } from 'antd';
+import { Flex, Form, Select, Tag, theme, Typography, type RefSelectProps } from 'antd';
+import { useRef } from 'react';
 import { WAKING_MESSAGE } from '../../api/errors';
 import type { Meeting } from '../../api/types';
 import { RetryNote } from '../../components/RetryNote';
+import { useTryAgain } from '../../components/useTryAgain';
 import { useWaking } from '../../components/useWaking';
 import { useIsMobile } from '../../theme/useMediaQuery';
 import { useAvailability, useInterviewers } from './queries';
@@ -21,6 +23,7 @@ const MAX_INTERVIEWERS = 10;
 export function InterviewersField({ period, meeting }: InterviewersFieldProps) {
   const { token } = theme.useToken();
   const isMobile = useIsMobile();
+  const select = useRef<RefSelectProps>(null);
   const everyone = useInterviewers();
   const availability = useAvailability(period, meeting?.id);
   // Each with its own reason: one may have failed for good while the other is asked.
@@ -51,9 +54,11 @@ export function InterviewersField({ period, meeting }: InterviewersFieldProps) {
   // SPEC 4.8: 44px to tap on a phone
   const removeStyle = isMobile ? { justifyContent: 'center', flex: 'none', width: 44, height: 44, marginBlock: -1, marginInlineEnd: -token.paddingXS } : undefined;
   const failed = [everyone, availability].filter(({ isError }) => isError);
-  const retry = failed.length > 0 && (
-    <RetryNote text="Couldn't load interviewers" onRetry={() => failed.forEach(({ refetch }) => void refetch())} />
+  const { ref, onClick } = useTryAgain(
+    { isFetching: everyone.isFetching || availability.isFetching, refetch: () => failed.forEach(({ refetch }) => void refetch()) },
+    () => select.current?.nativeElement.querySelector('input'),
   );
+  const retry = failed.length > 0 && <RetryNote text="Couldn't load interviewers" onRetry={onClick} buttonRef={ref} />;
 
   return (
     <>
@@ -70,6 +75,7 @@ export function InterviewersField({ period, meeting }: InterviewersFieldProps) {
           return (
             <Form.Item name="interviewerIds" label="Interviewers" extra={!waking && retry}>
               <Select
+                ref={select}
                 mode="multiple"
                 maxCount={MAX_INTERVIEWERS}
                 loading={everyone.isPending || isChecking}

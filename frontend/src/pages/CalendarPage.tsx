@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router';
 import { WAKING_MESSAGE } from '../api/errors';
 import type { Meeting } from '../api/types';
 import { PageStatus } from '../components/PageStatus';
+import { useTryAgain } from '../components/useTryAgain';
 import { useWaking } from '../components/useWaking';
 import { DayMeetings } from '../features/calendar/DayMeetings';
 import { MonthCalendar } from '../features/calendar/MonthCalendar';
@@ -30,6 +31,8 @@ export function CalendarPage() {
   const showsStatus = calendar.isError || !calendar.data;
   // Otherwise another month or a newer copy is coming (SPEC 10).
   const waking = useWaking(calendar.isFetching && !showsStatus, calendar.failureReason);
+  // Here, as the month before stands in for PageStatus while it tries again
+  const tryAgain = useTryAgain(calendar);
   // While another month loads, the grid stays without numbers: the old ones belong to other days.
   const meetings = calendar.isPlaceholderData ? undefined : calendar.data?.data;
   const byDay = useMemo(() => {
@@ -61,7 +64,7 @@ export function CalendarPage() {
         <div role="status">{waking && <Alert role="none" showIcon type="info" title={WAKING_MESSAGE} style={{ marginTop: 12 }} />}</div>
       </div>
       {showsStatus ? (
-        <PageStatus query={calendar} title="Couldn't load your calendar" level={2} />
+        <PageStatus query={calendar} title="Couldn't load your calendar" level={2} tryAgain={tryAgain} />
       ) : (
         <Row gutter={[24, 16]}>
           <Col xs={24} lg={9}>

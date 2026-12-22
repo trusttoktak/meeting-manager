@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { WAKING_MESSAGE } from '../../api/errors';
 import type { Candidate } from '../../api/types';
 import { RetryNote } from '../../components/RetryNote';
+import { useTryAgain } from '../../components/useTryAgain';
 import { useWaking } from '../../components/useWaking';
 import { useDebounced } from '../../lib/useDebounced';
 import { useIsMobile } from '../../theme/useMediaQuery';
@@ -35,14 +36,11 @@ export function CandidateNameInput({ value = '', onChange, onPick, onPickClosed,
   // Always set, because antd forgets a click when its own "open" only counts some of the time.
   const [isOpen, setIsOpen] = useState(false);
   const q = useDebounced(value.trim());
-  const { data, isError, isFetching, failureReason, refetch } = useCandidateSearch(q, isFocused);
+  const search = useCandidateSearch(q, isFocused);
+  const { data, isError, isFetching, failureReason } = search;
   const waking = useWaking(isFetching, failureReason);
-
-  const retry = () => {
-    void refetch();
-    // The button goes away. The user was typing a name.
-    input.current?.focus();
-  };
+  // The user was typing a name.
+  const { ref, onClick } = useTryAgain(search, () => input.current?.nativeElement.querySelector('input'));
 
   const options = data?.data.map((candidate) => {
     const { id, name, email, position, outcome } = candidate;
@@ -94,7 +92,7 @@ export function CandidateNameInput({ value = '', onChange, onPick, onPickClosed,
           </Flex>
         )}
       />
-      {isError && <RetryNote text="Couldn't load candidates" onRetry={retry} />}
+      {isError && <RetryNote text="Couldn't load candidates" onRetry={onClick} buttonRef={ref} />}
     </>
   );
 }

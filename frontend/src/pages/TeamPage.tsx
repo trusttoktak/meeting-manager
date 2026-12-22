@@ -5,6 +5,7 @@ import { errorMessage, WAKING_MESSAGE } from '../api/errors';
 import type { Role, User } from '../api/types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PageStatus } from '../components/PageStatus';
+import { useTryAgain } from '../components/useTryAgain';
 import { useWaking } from '../components/useWaking';
 import { useAuth } from '../features/auth/useAuth';
 import { roleLabels, roleOptions } from '../features/team/labels';
@@ -30,6 +31,7 @@ export function TeamPage() {
   const { data, error, failureReason, isFetching } = users;
   // Without data, PageStatus tells about the wait and the error.
   const waking = useWaking(isFetching && data !== undefined, failureReason);
+  const tryAgain = useTryAgain(users);
   const [dialog, setDialog] = useState<TeamDialog | null>(null);
   const used = useRef<string | null>(null);
   const rows = useRef(new Map<string, HTMLElement>());
@@ -67,7 +69,7 @@ export function TeamPage() {
           type="warning"
           title={LOAD_FAILED}
           description={errorMessage(error)}
-          action={<Button size="small" loading={isFetching} onClick={() => void users.refetch()}>Try again</Button>}
+          action={<Button size="small" loading={isFetching} {...tryAgain}>Try again</Button>}
           style={{ marginTop: token.margin }}
         />
       )}

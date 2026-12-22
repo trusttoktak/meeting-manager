@@ -2,12 +2,18 @@ import { CloseCircleFilled } from '@ant-design/icons';
 import { Button, Card, Skeleton, Typography } from 'antd';
 import { ApiError, errorMessage, isWakingError, WAKING_MESSAGE } from '../api/errors';
 import { StateCard } from './StateCard';
+import { useTryAgain } from './useTryAgain';
 import { useWaking } from './useWaking';
 
 interface PageStatusProps {
   query: LoadingQuery;
   title?: string;
   level?: 1 | 2;
+  /**
+   * From a page that shows what it had before while it tries again, which takes this away meanwhile. The keyboard is
+   * followed there, so that it can come back to the button when it fails again.
+   */
+  tryAgain?: ReturnType<typeof useTryAgain>;
 }
 
 interface LoadingQuery {
@@ -17,9 +23,11 @@ interface LoadingQuery {
 }
 
 /** Stands in for a page, or a part of it, that has no data yet: loading, or failed with a way to try again. */
-export function PageStatus({ query, title = "Couldn't load the page", level }: PageStatusProps) {
-  const { isFetching, failureReason, refetch } = query;
+export function PageStatus({ query, title = "Couldn't load the page", level, tryAgain: fromPage }: PageStatusProps) {
+  const { isFetching, failureReason } = query;
   const waking = useWaking(isFetching, failureReason);
+  const own = useTryAgain(query);
+  const tryAgain = fromPage ?? own;
 
   if (isFetching) {
     return (
@@ -42,7 +50,7 @@ export function PageStatus({ query, title = "Couldn't load the page", level }: P
       danger
       title={title}
       description={failureReason instanceof ApiError || isWakingError(failureReason) ? errorMessage(failureReason) : 'Check your connection and try again.'}
-      action={<Button onClick={() => void refetch()}>Try again</Button>}
+      action={<Button {...tryAgain}>Try again</Button>}
     />
   );
 }

@@ -8,6 +8,7 @@ import { LeaveGuard } from '../components/LeaveGuard';
 import { LinkButton } from '../components/LinkButton';
 import { MailLink } from '../components/MailLink';
 import { PageStatus } from '../components/PageStatus';
+import { useTryAgain } from '../components/useTryAgain';
 import { useWaking } from '../components/useWaking';
 import { Can } from '../features/auth/Can';
 import { EditCandidateDialog } from '../features/candidates/EditCandidateDialog';
@@ -35,8 +36,9 @@ export function CandidatePage() {
 
 function CandidateLoader({ id }: { id: string }) {
   const query = useCandidate(id);
-  const { data, error, isFetching, isFetchedAfterMount, failureReason, refetch } = query;
+  const { data, error, isFetching, isFetchedAfterMount, failureReason } = query;
   const waking = useWaking(isFetching, failureReason);
+  const tryAgain = useTryAgain(query);
   if (isNotFound(error)) return <NotFoundPage />;
   // Not what was kept from a visit before: the tab is chosen from what the page shows first (SPEC 4.4).
   if (!data || (isFetching && !isFetchedAfterMount)) return <PageStatus query={query} title={LOAD_FAILED} />;
@@ -52,7 +54,7 @@ function CandidateLoader({ id }: { id: string }) {
           type="warning"
           title={LOAD_FAILED}
           description={errorMessage(error)}
-          action={<Button size="small" loading={isFetching} onClick={() => void refetch()}>Try again</Button>}
+          action={<Button size="small" loading={isFetching} {...tryAgain}>Try again</Button>}
           style={{ marginBottom: 16 }}
         />
       )}
