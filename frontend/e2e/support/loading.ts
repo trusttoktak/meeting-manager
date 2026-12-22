@@ -25,8 +25,15 @@ export function loadingOnPage(): string[] {
     ['.ant-skeleton', 'a skeleton'],
     ['.anticon-spin', 'a turning icon'],
   ];
-  // A browser leaves out what is hidden. A document without layout, as in a unit test, counts all.
-  const shown = (element: Element) => typeof element.checkVisibility !== 'function' || element.checkVisibility();
+  // A browser leaves out what cannot be seen: what is hidden, see-through or without a size, as an icon that shrank away.
+  // A box without a size still counts by what can be seen in it, as the dot of a spinner around what has no height yet.
+  // A document without layout, as in a unit test, counts all.
+  const seen = (element: Element) => {
+    const { width, height } = element.getBoundingClientRect();
+    return width > 0 && height > 0 && element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  };
+  const shown = (element: Element) =>
+    typeof element.checkVisibility !== 'function' || seen(element) || Array.from(element.querySelectorAll('*')).some(seen);
   return kinds.filter(([selector]) => Array.from(document.querySelectorAll(selector)).some(shown)).map(([, name]) => name);
 }
 

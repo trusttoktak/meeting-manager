@@ -43,10 +43,28 @@ const LOADING: [string, string][] = [
   ['<div class="ant-spin ant-spin-spinning"><span class="ant-spin-dot">Turning</span></div>', 'a spinner'],
   ['<div class="ant-skeleton ant-skeleton-active"><div class="ant-skeleton-section">Gray bars</div></div>', 'a skeleton'],
   ['<span class="anticon anticon-loading anticon-spin" role="img">Turning</span>', 'a turning icon'],
+  // On its way in or out of a button, half there, which can be seen
+  [
+    '<button>Login <span class="ant-btn-loading-icon" style="display: inline-block; width: 14px; opacity: 0.5; transform: scale(0.5)"><span class="anticon anticon-loading anticon-spin" role="img">Turning</span></span></button>',
+    'a turning icon',
+  ],
+  // A spinner around what has no height yet: its box has no size, but its dot can be seen
+  [
+    '<div class="ant-spin ant-spin-spinning" aria-busy="true" style="position: relative; height: 0"><span class="ant-spin-dot" style="position: absolute; display: block; width: 20px; height: 20px; background: #000"></span></div>',
+    'a spinner',
+  ],
 ];
 
-/** A page that has loaded, with a spinner that is hidden and a part that is no longer busy */
-const LOADED = '<p>Loaded</p><div class="ant-spin ant-spin-spinning" style="display: none">Hidden</div><div aria-busy="false">Done</div>';
+/**
+ * A page that has loaded, with a spinner that is hidden and a part that is no longer busy. Also with icons that turn
+ * where nobody can see them: as antd leaves the one of a button whose answer came at once, shrunk away, and one that is
+ * see-through, one without a size and one that is hidden.
+ */
+const LOADED = `<p>Loaded</p><div class="ant-spin ant-spin-spinning" style="display: none">Hidden</div><div aria-busy="false">Done</div>
+  <button>Login <span class="ant-btn-loading-icon" style="display: inline-block; width: 0px; opacity: 0; transform: scale(0)"><span class="anticon anticon-loading anticon-spin" role="img" aria-label="loading"><svg width="1em" height="1em"></svg></span></span></button>
+  <span style="opacity: 0"><span class="anticon anticon-spin">See-through</span></span>
+  <span class="anticon anticon-spin" style="display: inline-block; width: 0; height: 0; overflow: hidden">No size</span>
+  <span class="anticon anticon-spin" style="visibility: hidden">Hidden</span>`;
 
 /** A site that only the test answers: one of its requests gets no answer, and one gets it a moment later */
 const LOADING_SITE = 'http://self-check-loading.test';
